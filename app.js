@@ -39,8 +39,15 @@ const tileFor = (it) => h("a", { class: "gtile", href: itemPath(it), title: it.t
   it.img ? h("img", { src: it.img, alt: it.title, loading: "lazy", onerror: (e) => { e.target.replaceWith(h("span", {}, it.title)); } }) : h("span", {}, it.title));
 const btn = (label, href, ext) => h("a", { class: "btn", href, ...(ext ? { target: "_blank", rel: "noopener" } : {}) }, label);
 
+// Google Drive share links -> embeddable player links
+const embed = (u) => {
+  if (!u) return u;
+  let m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([\w-]+)/);
+  return m ? "https://drive.google.com/file/d/" + m[1] + "/preview" : u;
+};
+
 function player(it) {
-  const src = it.html ? "/api/game/" + it.type + "-" + it.slug : it.url;
+  const src = it.html ? "/api/game/" + it.type + "-" + it.slug : embed(it.url);
   if (!src) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
   const f = h("iframe", { src, ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : {}), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
   return h("div", { class: "player" }, f,
@@ -125,7 +132,29 @@ const pages = {
         c.youtube ? h("iframe", { src: "https://www.youtube-nocookie.com/embed/" + c.youtube, allowfullscreen: "", loading: "lazy", title: c.name }) : null)));
   },
   item(it) {
-    return h("div", {}, h("h1", {}, it.title), player(it));
+    const eps = it.episodes || [];
+    if (!eps.length) return h("div", {}, h("h1", {}, it.title), player(it));
+    let cur = 0;
+    const holder = h("div", {});
+    const list = h("div", { class: "eps" });
+    const label = h("p", { class: "lead" });
+    const go = (i) => { cur = Math.max(0, Math.min(eps.length - 1, i)); draw(); };
+    const draw = () => {
+      const e = eps[cur];
+      label.textContent = (e.season ? e.season + " · " : "") + (e.title || "Episode " + (cur + 1));
+      holder.replaceChildren(player({ ...it, url: e.url, html: false, title: it.title + " " + (e.title || "") }),
+        h("div", { class: "btnrow", style: "max-width:420px;margin:18px auto 0" },
+          cur > 0 ? h("button", { class: "btn", onclick: () => go(cur - 1) }, "‹ Previous") : null,
+          cur < eps.length - 1 ? h("button", { class: "btn", onclick: () => go(cur + 1) }, "Next ›") : null));
+      let last = null; const kids = [];
+      eps.forEach((x, i) => {
+        if ((x.season || "") !== last) { last = x.season || ""; if (last) kids.push(h("h3", { class: "ep-s" }, last)); }
+        kids.push(h("button", { class: "ep" + (i === cur ? " on" : ""), onclick: () => { go(i); window.scrollTo({ top: 0, behavior: "smooth" }); } }, x.title || "Episode " + (i + 1)));
+      });
+      list.replaceChildren(...kids);
+    };
+    draw();
+    return h("div", {}, h("h1", {}, it.title), label, holder, list);
   },
 };
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");

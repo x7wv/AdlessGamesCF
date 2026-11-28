@@ -97,3 +97,10 @@ h2{font-size:28px;font-weight:600;margin:40px 0 14px}
 .gtile::after{content:attr(title);position:absolute;left:0;right:0;bottom:0;padding:26px 10px 10px;background:linear-gradient(transparent,rgba(0,0,0,.88));color:#fff;font-weight:600;font-size:15px;line-height:1.25;text-align:center;opacity:0;transition:opacity .15s;pointer-events:none}
 .gtile:hover::after,.gtile:focus-visible::after{opacity:1}
 .gcount{text-align:center;margin:0;color:var(--mut);font-size:16px;font-weight:600}
+
+.eps{max-width:1100px;margin:28px auto 0;display:flex;flex-wrap:wrap;gap:10px}
+.ep-s{flex:0 0 100%;margin:14px 0 0;font-size:20px;font-weight:600}
+.ep{background:var(--btn);color:var(--btn-fg);border:0;border-radius:4px;padding:9px 16px;font:600 15px Poppins,sans-serif;cursor:pointer}
+.ep.on{outline:3px solid #fff}
+.ep:hover{filter:brightness(.94)}
+.lead{margin-top:4px}

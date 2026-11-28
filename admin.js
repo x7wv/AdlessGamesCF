@@ -123,6 +123,10 @@ window.renderAdmin = function (root) {
     const url = h("input", { value: f.url, placeholder: "https://… (the game's embed link)" });
     const code = h("textarea", { rows: 6, placeholder: f.html ? "(HTML already saved. Paste new code here to replace it.)" : "Or paste the game's full HTML code here (<!DOCTYPE html> …)", style: "font-family:monospace;font-size:12px" });
     let dropHtml = false;
+    const isCin = ["movie", "show", "anime"].includes(f.type);
+    const epLines = (f.episodes || []).map((e) => (e.season ? e.season + " | " : "") + (e.title || "") + " | " + e.url).join("\n");
+    const eps = h("textarea", { rows: 8, placeholder: "One per line:\nEpisode name | Google Drive link\nSeason 1 | Episode 1 | Google Drive link\n(or just a link per line and I'll number them)", style: "font-family:monospace;font-size:12px" });
+    eps.value = epLines;
     const img = h("input", { value: f.img, placeholder: "Picture URL (optional)" });
     const prev = h("div", { class: "th", style: "width:120px;height:75px;background:#222 center/cover;margin-top:8px" });
     const setPrev = () => { prev.style.backgroundImage = img.value ? `url("${img.value.replace(/"/g, "%22")}")` : "none"; };
@@ -143,6 +147,8 @@ window.renderAdmin = function (root) {
       h("label", {}, "Link slug (the end of the page address)"), sl,
       h("label", {}, "Game / embed URL"), url,
       h("p", { class: "hint" }, "Paste the link that opens the game. You can also paste the whole <iframe> code and I'll pull the link out."),
+      h("label", {}, "Episodes / parts (Google Drive links)"), eps,
+      h("p", { class: "hint" }, "For shows, anime or multi-part movies. Paste the Drive share link for each. Leave empty and use the single link above for a normal movie."),
       h("label", {}, "Game HTML code"), code,
       h("p", { class: "hint" }, "For games that are a page of HTML code instead of a link. It runs in a sealed box, so it can't touch the site. Saves when you press Done."),
       f.html ? h("button", { class: "b g", onclick: (e) => { dropHtml = true; code.value = ""; e.target.textContent = "HTML will be removed when you press Done"; } }, "Remove saved HTML") : null,
@@ -155,6 +161,14 @@ window.renderAdmin = function (root) {
           if (!title.value.trim() || !s) { err.textContent = "Needs a title."; return; }
           if (url.value.trim() && !/^https?:\/\//i.test(url.value.trim())) { err.textContent = "The URL has to start with https://"; return; }
           if (data.items.some((x) => x !== it && x.type === type.value && x.slug === s)) { err.textContent = "Another entry already uses that slug."; return; }
+          const episodes = [];
+          for (const [n, line] of eps.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).entries()) {
+            const parts = line.split("|").map((x) => x.trim());
+            const link = parts.pop().replace(/^.*?(https?:\/\/\S+).*$/i, "$1");
+            if (!/^https?:\/\//i.test(link)) { err.textContent = "Episode line " + (n + 1) + " needs a link starting with https://"; return; }
+            episodes.push({ season: parts.length > 1 ? parts[0] : "", title: parts.length > 1 ? parts[1] : parts[0] || "Episode " + (n + 1), url: link });
+          }
+          it.episodes = episodes;
           const oldKey = it.type + "-" + it.slug, newKey = type.value + "-" + s;
           try {
             const have = code.value.trim();
@@ -177,9 +191,9 @@ window.renderAdmin = function (root) {
   }
 
   function itemsTab() {
-    const list = data.items.filter((i) => i.type === typeFilter && i.title.toLowerCase().includes(query.toLowerCase()) && (!onlyMissing || !(i.url || i.html)))
+    const list = data.items.filter((i) => i.type === typeFilter && i.title.toLowerCase().includes(query.toLowerCase()) && (!onlyMissing || !(i.url || i.html || (i.episodes || []).length)))
       .sort((a, b) => a.title.localeCompare(b.title));
-    const missing = data.items.filter((i) => i.type === typeFilter && !(i.url || i.html)).length;
+    const missing = data.items.filter((i) => i.type === typeFilter && !(i.url || i.html || (i.episodes || []).length)).length;
     const q = h("input", { value: query, placeholder: "Search…", oninput: (e) => { query = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder='Search…']"); n.focus(); n.setSelectionRange(pos, pos); } });
     return [
       h("div", { class: "row" },
@@ -190,7 +204,7 @@ window.renderAdmin = function (root) {
       h("div", { style: "margin-top:10px" }, list.map((i) => h("div", { class: "item" },
         h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
         h("div", { class: "nm" }, i.title),
-        (i.url || i.html) ? h("span", { class: "ok" }, i.html ? "has HTML" : "has link") : h("span", { class: "no" }, "no link"),
+        (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") : h("span", { class: "no" }, "no link"),
         h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit")))),
       list.length ? null : h("p", { class: "empty" }, "Nothing here."),
     ];

@@ -51,6 +51,11 @@ function clean(body) {
       type, slug,
       title: str(it.title, 200) || slug,
       url, img, html: it.html === true,
+      episodes: (Array.isArray(it.episodes) ? it.episodes : []).slice(0, 600).map((e) => {
+        const u = str(e && e.url, 2000).trim();
+        if (u && !SAFE_URL.test(u)) throw new Error(`"${slug}": episode link must start with http(s)://`);
+        return { season: str(e && e.season, 60), title: str(e && e.title, 160), url: u };
+      }).filter((e) => e.url),
       genres: (Array.isArray(it.genres) ? it.genres : []).slice(0, 20).map((g) => str(g, 60)).filter((g) => out.genres.includes(g)),
     });
   }

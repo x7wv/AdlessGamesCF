@@ -19,7 +19,7 @@
    "slug": "httpsg-vseigru-net11igra-skolzkij-cpusk",
    "title": "Slippery Slope",
    "url": "",
-   "img": "",
+   "img": "/gimg/httpsg-vseigru-net11igra-skolzkij-cpusk.jpg",
    "genres": []
   },
   {
@@ -28,7 +28,7 @@
    "slug": "slope-2",
    "title": "Slope 2",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope-2.jpg",
    "genres": [
     "Slopes"
    ]
@@ -39,7 +39,7 @@
    "slug": "tung-sahur-horror",
    "title": "Tung Sahur Horror",
    "url": "",
-   "img": "",
+   "img": "/gimg/tung-sahur-horror.jpg",
    "genres": []
   },
   {
@@ -48,7 +48,7 @@
    "slug": "gacha-life",
    "title": "Gacha Life",
    "url": "",
-   "img": "",
+   "img": "/gimg/gacha-life.jpg",
    "genres": []
   },
   {
@@ -57,7 +57,7 @@
    "slug": "alien-hominid",
    "title": "Alien Hominid",
    "url": "",
-   "img": "",
+   "img": "/gimg/alien-hominid.jpg",
    "genres": []
   },
   {
@@ -66,7 +66,7 @@
    "slug": "fw1",
    "title": "FW1",
    "url": "",
-   "img": "",
+   "img": "/gimg/fw1.jpg",
    "genres": []
   },
   {
@@ -75,7 +75,7 @@
    "slug": "needy-streamer-overload",
    "title": "Needy Streamer Overload",
    "url": "",
-   "img": "",
+   "img": "/gimg/needy-streamer-overload.jpg",
    "genres": []
   },
   {
@@ -84,7 +84,7 @@
    "slug": "earn-to-die",
    "title": "Earn To Die",
    "url": "",
-   "img": "",
+   "img": "/gimg/earn-to-die.jpg",
    "genres": []
   },
   {
@@ -93,7 +93,7 @@
    "slug": "earn-to-die-2",
    "title": "Earn To Die 2",
    "url": "",
-   "img": "",
+   "img": "/gimg/earn-to-die-2.jpg",
    "genres": []
   },
   {
@@ -102,7 +102,7 @@
    "slug": "bendy-and-the-ink-machine",
    "title": "Bendy And The Ink Machine",
    "url": "",
-   "img": "",
+   "img": "/gimg/bendy-and-the-ink-machine.jpg",
    "genres": []
   },
   {
@@ -111,7 +111,7 @@
    "slug": "pokemon-pearl",
    "title": "Pokemon Pearl",
    "url": "",
-   "img": "",
+   "img": "/gimg/pokemon-pearl.jpg",
    "genres": [
     "Community Added",
     "Pokemon"
@@ -123,7 +123,7 @@
    "slug": "pokemon-emerald",
    "title": "Pokemon Emerald",
    "url": "",
-   "img": "",
+   "img": "/gimg/pokemon-emerald.jpg",
    "genres": [
     "Community Added",
     "Pokemon"
@@ -135,7 +135,7 @@
    "slug": "ucn",
    "title": "Pokemon Pearl UCN",
    "url": "",
-   "img": "",
+   "img": "/gimg/ucn.jpg",
    "genres": [
     "Community Added",
     "Thriller"
@@ -147,7 +147,7 @@
    "slug": "poor-bunny",
    "title": "Poor Bunny!",
    "url": "",
-   "img": "",
+   "img": "/gimg/poor-bunny.jpg",
    "genres": [
     "Community Added",
     "Multiplayer"
@@ -159,7 +159,7 @@
    "slug": "nytro-burnout",
    "title": "Nitro Burnout",
    "url": "",
-   "img": "",
+   "img": "/gimg/nytro-burnout.jpg",
    "genres": []
   },
   {
@@ -168,7 +168,7 @@
    "slug": "chess",
    "title": "Chess",
    "url": "",
-   "img": "",
+   "img": "/gimg/chess.jpg",
    "genres": []
   },
   {
@@ -177,7 +177,7 @@
    "slug": "smash-kart",
    "title": "Smash Karts",
    "url": "",
-   "img": "",
+   "img": "/gimg/smash-kart.jpg",
    "genres": [
     "Community Added"
    ]
@@ -188,7 +188,7 @@
    "slug": "fnae",
    "title": "FNAE",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnae.jpg",
    "genres": []
   },
   {
@@ -197,7 +197,7 @@
    "slug": "gladihoppers",
    "title": "Gladihoppers",
    "url": "",
-   "img": "",
+   "img": "/gimg/gladihoppers.jpg",
    "genres": [
     "Community Added"
    ]
@@ -208,7 +208,7 @@
    "slug": "papas-pizzeria",
    "title": "Papa's Pizzeria",
    "url": "",
-   "img": "",
+   "img": "/gimg/papas-pizzeria.jpg",
    "genres": [
     "Community Added"
    ]
@@ -219,7 +219,7 @@
    "slug": "blumgi-dragon",
    "title": "Blumgi Dragon",
    "url": "",
-   "img": "",
+   "img": "/gimg/blumgi-dragon.jpg",
    "genres": [
     "Community Added",
     "Multiplayer"
@@ -231,7 +231,7 @@
    "slug": "slope",
    "title": "Slope",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope.jpg",
    "genres": [
     "Slopes"
    ]
@@ -242,7 +242,7 @@
    "slug": "gd-vers",
    "title": "GD Vers",
    "url": "",
-   "img": "",
+   "img": "/gimg/gd-vers.jpg",
    "genres": []
   },
   {
@@ -251,7 +251,7 @@
    "slug": "cookie-clicker",
    "title": "Cookie Clicker",
    "url": "",
-   "img": "",
+   "img": "/gimg/cookie-clicker.jpg",
    "genres": [
     "Clickers"
    ]
@@ -262,7 +262,7 @@
    "slug": "ss",
    "title": "SS",
    "url": "",
-   "img": "",
+   "img": "/gimg/ss.jpg",
    "genres": []
   },
   {
@@ -271,7 +271,7 @@
    "slug": "fnaf-2",
    "title": "FNAF 2",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnaf-2.jpg",
    "genres": [
     "Thriller"
    ]
@@ -282,7 +282,7 @@
    "slug": "sab-offline",
    "title": "Sab Offline",
    "url": "",
-   "img": "",
+   "img": "/gimg/sab-offline.jpg",
    "genres": [
     "Community Added",
     "Roblox",
@@ -295,7 +295,7 @@
    "slug": "fnaf",
    "title": "FNAF",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnaf.jpg",
    "genres": [
     "Thriller"
    ]
@@ -306,7 +306,7 @@
    "slug": "backrooms",
    "title": "Backrooms",
    "url": "",
-   "img": "",
+   "img": "/gimg/backrooms.jpg",
    "genres": [
     "Thriller"
    ]
@@ -317,7 +317,7 @@
    "slug": "brainrot-io",
    "title": "Brainrot.io",
    "url": "",
-   "img": "",
+   "img": "/gimg/brainrot-io.jpg",
    "genres": [
     "Multiplayer"
    ]
@@ -328,7 +328,7 @@
    "slug": "lvl-demon",
    "title": "LVL Demon",
    "url": "",
-   "img": "",
+   "img": "/gimg/lvl-demon.jpg",
    "genres": []
   },
   {
@@ -337,7 +337,7 @@
    "slug": "stickmanhook",
    "title": "Stickmanhook",
    "url": "",
-   "img": "",
+   "img": "/gimg/stickmanhook.jpg",
    "genres": []
   },
   {
@@ -346,7 +346,7 @@
    "slug": "capy-clikcer",
    "title": "Capy Clicker",
    "url": "",
-   "img": "",
+   "img": "/gimg/capy-clikcer.jpg",
    "genres": [
     "Clickers"
    ]
@@ -357,7 +357,7 @@
    "slug": "moto-3xm",
    "title": "Moto 3xm",
    "url": "",
-   "img": "",
+   "img": "/gimg/moto-3xm.jpg",
    "genres": [
     "Community Added"
    ]
@@ -368,7 +368,7 @@
    "slug": "moto-x3m-2",
    "title": "Moto X3m 2",
    "url": "",
-   "img": "",
+   "img": "/gimg/moto-x3m-2.jpg",
    "genres": []
   },
   {
@@ -377,7 +377,7 @@
    "slug": "moto-x3m-3",
    "title": "Moto X3m 3",
    "url": "",
-   "img": "",
+   "img": "/gimg/moto-x3m-3.jpg",
    "genres": []
   },
   {
@@ -386,7 +386,7 @@
    "slug": "moto-x3m-pool-party",
    "title": "Moto X3m Pool Party",
    "url": "",
-   "img": "",
+   "img": "/gimg/moto-x3m-pool-party.jpg",
    "genres": []
   },
   {
@@ -395,7 +395,7 @@
    "slug": "slope-xtreme",
    "title": "Slope Xtreme",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope-xtreme.jpg",
    "genres": [
     "Slopes"
    ]
@@ -406,7 +406,7 @@
    "slug": "btd4",
    "title": "BTD4",
    "url": "",
-   "img": "",
+   "img": "/gimg/btd4.jpg",
    "genres": []
   },
   {
@@ -415,7 +415,7 @@
    "slug": "chill-guy-clicker",
    "title": "Chill Guy Clicker",
    "url": "",
-   "img": "",
+   "img": "/gimg/chill-guy-clicker.jpg",
    "genres": [
     "Clickers"
    ]
@@ -426,7 +426,7 @@
    "slug": "labubu-clicker",
    "title": "Labubu Clicker",
    "url": "",
-   "img": "",
+   "img": "/gimg/labubu-clicker.jpg",
    "genres": [
     "Clickers"
    ]
@@ -437,7 +437,7 @@
    "slug": "kour-io",
    "title": "Kour.io",
    "url": "",
-   "img": "",
+   "img": "/gimg/kour-io.jpg",
    "genres": [
     "Multiplayer",
     "Shooters"
@@ -449,7 +449,7 @@
    "slug": "slope-3",
    "title": "Slope 3",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope-3.jpg",
    "genres": [
     "Slopes"
    ]
@@ -460,7 +460,7 @@
    "slug": "slope-2p",
    "title": "Slope 2p",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope-2p.jpg",
    "genres": [
     "Slopes",
     "Multiplayer"
@@ -472,7 +472,7 @@
    "slug": "math-duck",
    "title": "Math Duck",
    "url": "",
-   "img": "",
+   "img": "/gimg/math-duck.jpg",
    "genres": [
     "Community Added"
    ]
@@ -483,7 +483,7 @@
    "slug": "slope-cyber",
    "title": "Slope Cyber",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope-cyber.jpg",
    "genres": [
     "Slopes"
    ]
@@ -494,7 +494,7 @@
    "slug": "slope-legacy",
    "title": "Slope Legacy",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope-legacy.jpg",
    "genres": []
   },
   {
@@ -503,7 +503,7 @@
    "slug": "67-clicker",
    "title": "67 Clicker",
    "url": "",
-   "img": "",
+   "img": "/gimg/67-clicker.jpg",
    "genres": [
     "Clickers"
    ]
@@ -514,7 +514,7 @@
    "slug": "fnaf-3",
    "title": "FNAF 3",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnaf-3.jpg",
    "genres": [
     "Thriller"
    ]
@@ -525,7 +525,7 @@
    "slug": "slope_1",
    "title": "Slope 1",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope_1.jpg",
    "genres": [
     "Slopes"
    ]
@@ -536,7 +536,7 @@
    "slug": "gmod",
    "title": "GMOD",
    "url": "",
-   "img": "",
+   "img": "/gimg/gmod.jpg",
    "genres": []
   },
   {
@@ -545,7 +545,7 @@
    "slug": "99-nights",
    "title": "99 Nights",
    "url": "",
-   "img": "",
+   "img": "/gimg/99-nights.jpg",
    "genres": [
     "Roblox",
     "Thriller"
@@ -557,7 +557,7 @@
    "slug": "dta",
    "title": "DTA",
    "url": "",
-   "img": "",
+   "img": "/gimg/dta.jpg",
    "genres": []
   },
   {
@@ -566,7 +566,7 @@
    "slug": "blood-money",
    "title": "Blood Money",
    "url": "",
-   "img": "",
+   "img": "/gimg/blood-money.jpg",
    "genres": [
     "Clickers",
     "Thriller"
@@ -578,7 +578,7 @@
    "slug": "human-expenditure-program",
    "title": "Human Expenditure Program",
    "url": "",
-   "img": "",
+   "img": "/gimg/human-expenditure-program.jpg",
    "genres": [
     "Thriller"
    ]
@@ -589,7 +589,7 @@
    "slug": "chicken-jockey-clicker",
    "title": "Chicken Jockey Clicker",
    "url": "",
-   "img": "",
+   "img": "/gimg/chicken-jockey-clicker.jpg",
    "genres": [
     "Clickers"
    ]
@@ -600,7 +600,7 @@
    "slug": "orb-catcher",
    "title": "Orb Catcher",
    "url": "",
-   "img": "",
+   "img": "/gimg/orb-catcher.jpg",
    "genres": [
     "Originals"
    ]
@@ -611,7 +611,7 @@
    "slug": "ragdoll-archers",
    "title": "Ragdoll Archers",
    "url": "",
-   "img": "",
+   "img": "/gimg/ragdoll-archers.jpg",
    "genres": [
     "Shooters"
    ]
@@ -622,7 +622,7 @@
    "slug": "bloxd-io",
    "title": "Bloxd.io",
    "url": "",
-   "img": "",
+   "img": "/gimg/bloxd-io.jpg",
    "genres": [
     "Multiplayer"
    ]
@@ -633,7 +633,7 @@
    "slug": "dr3d",
    "title": "DR3D",
    "url": "",
-   "img": "",
+   "img": "/gimg/dr3d.jpg",
    "genres": []
   },
   {
@@ -642,7 +642,7 @@
    "slug": "fnf-mc",
    "title": "FNF MC",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnf-mc.jpg",
    "genres": [
     "FNF"
    ]
@@ -653,7 +653,7 @@
    "slug": "chicken-jockey-combat",
    "title": "Chicken Jockey Combat",
    "url": "",
-   "img": "",
+   "img": "/gimg/chicken-jockey-combat.jpg",
    "genres": [
     "Shooters"
    ]
@@ -664,7 +664,7 @@
    "slug": "bike-extreme",
    "title": "Bike Extreme",
    "url": "",
-   "img": "",
+   "img": "/gimg/bike-extreme.jpg",
    "genres": [
     "Community Added"
    ]
@@ -675,7 +675,7 @@
    "slug": "gun-spin",
    "title": "Gun Spin",
    "url": "",
-   "img": "",
+   "img": "/gimg/gun-spin.jpg",
    "genres": [
     "Shooters"
    ]
@@ -686,7 +686,7 @@
    "slug": "deltarune",
    "title": "Deltarune",
    "url": "",
-   "img": "",
+   "img": "/gimg/deltarune.jpg",
    "genres": []
   },
   {
@@ -695,7 +695,7 @@
    "slug": "ragdoll-hit",
    "title": "Ragdoll Hit",
    "url": "",
-   "img": "",
+   "img": "/gimg/ragdoll-hit.jpg",
    "genres": []
   },
   {
@@ -704,7 +704,7 @@
    "slug": "mini-shooters",
    "title": "Mini Shooters",
    "url": "",
-   "img": "",
+   "img": "/gimg/mini-shooters.jpg",
    "genres": [
     "Multiplayer",
     "Shooters"
@@ -716,7 +716,7 @@
    "slug": "ink-games",
    "title": "Ink Games",
    "url": "",
-   "img": "",
+   "img": "/gimg/ink-games.jpg",
    "genres": [
     "Roblox"
    ]
@@ -727,7 +727,7 @@
    "slug": "grow-a-garden",
    "title": "Grow A Garden",
    "url": "",
-   "img": "",
+   "img": "/gimg/grow-a-garden.jpg",
    "genres": [
     "Roblox"
    ]
@@ -738,7 +738,7 @@
    "slug": "ultrakill",
    "title": "Ultrakill",
    "url": "",
-   "img": "",
+   "img": "/gimg/ultrakill.jpg",
    "genres": [
     "Community Added",
     "Shooters"
@@ -750,7 +750,7 @@
    "slug": "minecraft",
    "title": "Minecraft",
    "url": "",
-   "img": "",
+   "img": "/gimg/minecraft.jpg",
    "genres": [
     "Multiplayer"
    ]
@@ -761,7 +761,7 @@
    "slug": "cs-1-6",
    "title": "CS 1.6",
    "url": "",
-   "img": "",
+   "img": "/gimg/cs-1-6.jpg",
    "genres": [
     "Multiplayer",
     "Shooters"
@@ -773,7 +773,7 @@
    "slug": "2v2-io",
    "title": "2v2.io",
    "url": "",
-   "img": "",
+   "img": "/gimg/2v2-io.jpg",
    "genres": [
     "Multiplayer",
     "Shooters"
@@ -785,7 +785,7 @@
    "slug": "deja-boom",
    "title": "Deja Boom",
    "url": "",
-   "img": "",
+   "img": "/gimg/deja-boom.jpg",
    "genres": [
     "Multiplayer",
     "Shooters"
@@ -797,7 +797,7 @@
    "slug": "undertale",
    "title": "Undertale",
    "url": "",
-   "img": "",
+   "img": "/gimg/undertale.jpg",
    "genres": []
   },
   {
@@ -806,7 +806,7 @@
    "slug": "hollow-knight",
    "title": "Hollow Knight",
    "url": "",
-   "img": "",
+   "img": "/gimg/hollow-knight.jpg",
    "genres": [
     "Community Added"
    ]
@@ -817,7 +817,7 @@
    "slug": "1v1-lol",
    "title": "1v1.LOL",
    "url": "",
-   "img": "",
+   "img": "/gimg/1v1-lol.jpg",
    "genres": []
   },
   {
@@ -826,7 +826,7 @@
    "slug": "fnf-norm",
    "title": "FNF Norm",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnf-norm.jpg",
    "genres": [
     "FNF"
    ]
@@ -837,7 +837,7 @@
    "slug": "wb",
    "title": "WB",
    "url": "",
-   "img": "",
+   "img": "/gimg/wb.jpg",
    "genres": []
   },
   {
@@ -846,7 +846,7 @@
    "slug": "gulper-io",
    "title": "Gulper.io",
    "url": "",
-   "img": "",
+   "img": "/gimg/gulper-io.jpg",
    "genres": [
     "Community Added",
     "Multiplayer"
@@ -858,7 +858,7 @@
    "slug": "doom",
    "title": "Doom",
    "url": "",
-   "img": "",
+   "img": "/gimg/doom.jpg",
    "genres": [
     "Shooters"
    ]
@@ -869,7 +869,7 @@
    "slug": "binding-of-issac",
    "title": "Binding of Isaac",
    "url": "",
-   "img": "",
+   "img": "/gimg/binding-of-issac.jpg",
    "genres": []
   },
   {
@@ -878,7 +878,7 @@
    "slug": "classic-mc",
    "title": "Classic Mc",
    "url": "",
-   "img": "",
+   "img": "/gimg/classic-mc.jpg",
    "genres": []
   },
   {
@@ -887,7 +887,7 @@
    "slug": "masked-forces",
    "title": "Masked Forces",
    "url": "",
-   "img": "",
+   "img": "/gimg/masked-forces.jpg",
    "genres": [
     "Shooters"
    ]
@@ -898,7 +898,7 @@
    "slug": "arrows-io",
    "title": "Arrows.io",
    "url": "",
-   "img": "",
+   "img": "/gimg/arrows-io.jpg",
    "genres": []
   },
   {
@@ -907,7 +907,7 @@
    "slug": "football-bros",
    "title": "Football Bros",
    "url": "",
-   "img": "",
+   "img": "/gimg/football-bros.jpg",
    "genres": [
     "Community Added"
    ]
@@ -918,7 +918,7 @@
    "slug": "ducklife",
    "title": "Duck Life",
    "url": "",
-   "img": "",
+   "img": "/gimg/ducklife.jpg",
    "genres": []
   },
   {
@@ -927,7 +927,7 @@
    "slug": "ducklife-2",
    "title": "Ducklife 2",
    "url": "",
-   "img": "",
+   "img": "/gimg/ducklife-2.jpg",
    "genres": []
   },
   {
@@ -936,7 +936,7 @@
    "slug": "ducklife-3",
    "title": "Ducklife 3",
    "url": "",
-   "img": "",
+   "img": "/gimg/ducklife-3.jpg",
    "genres": []
   },
   {
@@ -945,7 +945,7 @@
    "slug": "ducklife-4",
    "title": "Ducklife 4",
    "url": "",
-   "img": "",
+   "img": "/gimg/ducklife-4.jpg",
    "genres": []
   },
   {
@@ -954,7 +954,7 @@
    "slug": "crazy-cattle3d",
    "title": "Crazy Cattle3d",
    "url": "",
-   "img": "",
+   "img": "/gimg/crazy-cattle3d.jpg",
    "genres": []
   },
   {
@@ -963,7 +963,7 @@
    "slug": "stealing-the-diamond",
    "title": "Stealing The Diamond",
    "url": "",
-   "img": "",
+   "img": "/gimg/stealing-the-diamond.jpg",
    "genres": [
     "Stickmin Collection"
    ]
@@ -974,7 +974,7 @@
    "slug": "snow-rider-3d",
    "title": "Snow Rider 3d",
    "url": "",
-   "img": "",
+   "img": "/gimg/snow-rider-3d.jpg",
    "genres": [
     "Community Added"
    ]
@@ -985,7 +985,7 @@
    "slug": "clash",
    "title": "Clash",
    "url": "",
-   "img": "",
+   "img": "/gimg/clash.jpg",
    "genres": [
     "Community Added"
    ]
@@ -996,7 +996,7 @@
    "slug": "dragon-ball-fierce-fighting",
    "title": "Dragon Ball Fierce Fighting",
    "url": "",
-   "img": "",
+   "img": "/gimg/dragon-ball-fierce-fighting.jpg",
    "genres": [
     "Community Added",
     "Multiplayer"
@@ -1008,7 +1008,7 @@
    "slug": "retro-bowl-collage",
    "title": "Retro Bowl Collage",
    "url": "",
-   "img": "",
+   "img": "/gimg/retro-bowl-collage.jpg",
    "genres": []
   },
   {
@@ -1017,7 +1017,7 @@
    "slug": "ducklife-5",
    "title": "Ducklife 5",
    "url": "",
-   "img": "",
+   "img": "/gimg/ducklife-5.jpg",
    "genres": []
   },
   {
@@ -1026,7 +1026,7 @@
    "slug": "buckshot-roulette",
    "title": "Buckshot Roulette",
    "url": "",
-   "img": "",
+   "img": "/gimg/buckshot-roulette.jpg",
    "genres": []
   },
   {
@@ -1035,7 +1035,7 @@
    "slug": "adofai",
    "title": "ADOFAI",
    "url": "",
-   "img": "",
+   "img": "/gimg/adofai.jpg",
    "genres": []
   },
   {
@@ -1044,7 +1044,7 @@
    "slug": "ships-3d",
    "title": "Ships 3d",
    "url": "",
-   "img": "",
+   "img": "/gimg/ships-3d.jpg",
    "genres": [
     "Community Added"
    ]
@@ -1055,7 +1055,7 @@
    "slug": "kindergarten-1",
    "title": "Kindergarten 1",
    "url": "",
-   "img": "",
+   "img": "/gimg/kindergarten-1.jpg",
    "genres": []
   },
   {
@@ -1064,7 +1064,7 @@
    "slug": "drive-mad",
    "title": "Drive Mad",
    "url": "",
-   "img": "",
+   "img": "/gimg/drive-mad.jpg",
    "genres": []
   },
   {
@@ -1073,7 +1073,7 @@
    "slug": "color-tunnel",
    "title": "Color Tunnel",
    "url": "",
-   "img": "",
+   "img": "/gimg/color-tunnel.jpg",
    "genres": [
     "Community Added"
    ]
@@ -1084,7 +1084,7 @@
    "slug": "impossible-quiz",
    "title": "Impossible Quiz",
    "url": "",
-   "img": "",
+   "img": "/gimg/impossible-quiz.jpg",
    "genres": []
   },
   {
@@ -1093,7 +1093,7 @@
    "slug": "infiltrating-the-airship",
    "title": "Infiltrating The Airship",
    "url": "",
-   "img": "",
+   "img": "/gimg/infiltrating-the-airship.jpg",
    "genres": [
     "Stickmin Collection"
    ]
@@ -1104,7 +1104,7 @@
    "slug": "kitty-quiz",
    "title": "Kitty Quiz",
    "url": "",
-   "img": "",
+   "img": "/gimg/kitty-quiz.jpg",
    "genres": [
     "Community Added"
    ]
@@ -1115,7 +1115,7 @@
    "slug": "offroad-outlaws",
    "title": "Offroad Outlaws",
    "url": "",
-   "img": "",
+   "img": "/gimg/offroad-outlaws.jpg",
    "genres": []
   },
   {
@@ -1124,7 +1124,7 @@
    "slug": "sans-fight",
    "title": "Sans Fight",
    "url": "",
-   "img": "",
+   "img": "/gimg/sans-fight.jpg",
    "genres": []
   },
   {
@@ -1133,7 +1133,7 @@
    "slug": "2d-backrooms",
    "title": "2d Backrooms",
    "url": "",
-   "img": "",
+   "img": "/gimg/2d-backrooms.jpg",
    "genres": []
   },
   {
@@ -1142,7 +1142,7 @@
    "slug": "escaping-the-prison",
    "title": "Escaping The Prison",
    "url": "",
-   "img": "",
+   "img": "/gimg/escaping-the-prison.jpg",
    "genres": [
     "Stickmin Collection"
    ]
@@ -1153,7 +1153,7 @@
    "slug": "fleeing-the-complex",
    "title": "Fleeing The Complex",
    "url": "",
-   "img": "",
+   "img": "/gimg/fleeing-the-complex.jpg",
    "genres": [
     "Stickmin Collection"
    ]
@@ -1164,7 +1164,7 @@
    "slug": "gobble",
    "title": "Gobble",
    "url": "",
-   "img": "",
+   "img": "/gimg/gobble.jpg",
    "genres": []
   },
   {
@@ -1173,7 +1173,7 @@
    "slug": "scrap-metal-3",
    "title": "Scrap Metal 3",
    "url": "",
-   "img": "",
+   "img": "/gimg/scrap-metal-3.jpg",
    "genres": []
   },
   {
@@ -1182,7 +1182,7 @@
    "slug": "drift-hunters",
    "title": "Drift Hunters",
    "url": "",
-   "img": "",
+   "img": "/gimg/drift-hunters.jpg",
    "genres": []
   },
   {
@@ -1191,7 +1191,7 @@
    "slug": "space-waves",
    "title": "Space Waves",
    "url": "",
-   "img": "",
+   "img": "/gimg/space-waves.jpg",
    "genres": [
     "Community Added"
    ]
@@ -1202,7 +1202,7 @@
    "slug": "glitch",
    "title": "Glitch",
    "url": "",
-   "img": "",
+   "img": "/gimg/glitch.jpg",
    "genres": []
   },
   {
@@ -1211,7 +1211,7 @@
    "slug": "sigma-clicker",
    "title": "Sigma Clicker",
    "url": "",
-   "img": "",
+   "img": "/gimg/sigma-clicker.jpg",
    "genres": [
     "Clickers"
    ]
@@ -1222,7 +1222,7 @@
    "slug": "breaking-the-bank",
    "title": "Breaking The Bank",
    "url": "",
-   "img": "",
+   "img": "/gimg/breaking-the-bank.jpg",
    "genres": [
     "Stickmin Collection"
    ]
@@ -1233,7 +1233,7 @@
    "slug": "short-ride",
    "title": "Short Ride",
    "url": "",
-   "img": "",
+   "img": "/gimg/short-ride.jpg",
    "genres": []
   },
   {
@@ -1242,7 +1242,7 @@
    "slug": "dokidoki",
    "title": "Doki Doki",
    "url": "",
-   "img": "",
+   "img": "/gimg/dokidoki.jpg",
    "genres": []
   },
   {
@@ -1251,7 +1251,7 @@
    "slug": "bitlife",
    "title": "BitLife",
    "url": "",
-   "img": "",
+   "img": "/gimg/bitlife.jpg",
    "genres": []
   },
   {
@@ -1260,16 +1260,7 @@
    "slug": "slice-master",
    "title": "Slice Master",
    "url": "",
-   "img": "",
-   "genres": []
-  },
-  {
-   "id": "g-coreball",
-   "type": "game",
-   "slug": "coreball",
-   "title": "Coreball",
-   "url": "",
-   "img": "",
+   "img": "/gimg/slice-master.jpg",
    "genres": []
   },
   {
@@ -1278,7 +1269,7 @@
    "slug": "slope-galaxy",
    "title": "Slope Galaxy",
    "url": "",
-   "img": "",
+   "img": "/gimg/slope-galaxy.jpg",
    "genres": []
   },
   {
@@ -1287,7 +1278,7 @@
    "slug": "10-mins-till-dawn",
    "title": "10 Mins Till Dawn",
    "url": "",
-   "img": "",
+   "img": "/gimg/10-mins-till-dawn.jpg",
    "genres": [
     "Shooters"
    ]
@@ -1298,7 +1289,7 @@
    "slug": "10-103-null-kevin",
    "title": "10 103 Null Kevin",
    "url": "",
-   "img": "",
+   "img": "/gimg/10-103-null-kevin.jpg",
    "genres": [
     "Thriller"
    ]
@@ -1309,7 +1300,7 @@
    "slug": "12-mini-battles",
    "title": "12 Mini Battles",
    "url": "",
-   "img": "",
+   "img": "/gimg/12-mini-battles.jpg",
    "genres": [
     "Multiplayer"
    ]
@@ -1320,7 +1311,7 @@
    "slug": "2-3-4-player-games",
    "title": "2-3-4 Player Games",
    "url": "",
-   "img": "",
+   "img": "/gimg/2-3-4-player-games.jpg",
    "genres": [
     "Multiplayer"
    ]
@@ -1331,7 +1322,7 @@
    "slug": "20-mini-maze-games",
    "title": "20 Small Maze",
    "url": "",
-   "img": "",
+   "img": "/gimg/20-mini-maze-games.jpg",
    "genres": []
   },
   {
@@ -1340,7 +1331,7 @@
    "slug": "a-date-with-death",
    "title": "A Date With Death",
    "url": "",
-   "img": "",
+   "img": "/gimg/a-date-with-death.jpg",
    "genres": []
   },
   {
@@ -1349,7 +1340,7 @@
    "slug": "3dash",
    "title": "3dash",
    "url": "",
-   "img": "",
+   "img": "/gimg/3dash.jpg",
    "genres": []
   },
   {
@@ -1358,7 +1349,7 @@
    "slug": "4th-and-goal",
    "title": "4th And Goal",
    "url": "",
-   "img": "",
+   "img": "/gimg/4th-and-goal.jpg",
    "genres": []
   },
   {
@@ -1367,7 +1358,7 @@
    "slug": "500-caliber-contractz",
    "title": "500 Caliber Contractz",
    "url": "",
-   "img": "",
+   "img": "/gimg/500-caliber-contractz.jpg",
    "genres": [
     "Thriller",
     "Shooters"
@@ -1379,7 +1370,7 @@
    "slug": "99-balls-evo",
    "title": "99 Balls Evo",
    "url": "",
-   "img": "",
+   "img": "/gimg/99-balls-evo.jpg",
    "genres": []
   },
   {
@@ -1388,7 +1379,7 @@
    "slug": "a-dark-room",
    "title": "A Dark Room",
    "url": "",
-   "img": "",
+   "img": "/gimg/a-dark-room.jpg",
    "genres": []
   },
   {
@@ -1397,7 +1388,7 @@
    "slug": "2doom",
    "title": "2Doom",
    "url": "",
-   "img": "",
+   "img": "/gimg/2doom.jpg",
    "genres": [
     "Shooters"
    ]
@@ -1408,7 +1399,7 @@
    "slug": "a-day-in-the-office",
    "title": "A Day In The Office",
    "url": "",
-   "img": "",
+   "img": "/gimg/a-day-in-the-office.jpg",
    "genres": [
     "Thriller"
    ]
@@ -1419,7 +1410,7 @@
    "slug": "adventure-capitalist",
    "title": "Adventure Capitalist",
    "url": "",
-   "img": "",
+   "img": "/gimg/adventure-capitalist.jpg",
    "genres": []
   },
   {
@@ -1428,7 +1419,7 @@
    "slug": "fnaf-4",
    "title": "FNAF 4",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnaf-4.jpg",
    "genres": []
   },
   {
@@ -1437,7 +1428,7 @@
    "slug": "fnf-sonic-exe",
    "title": "FNF Sonic.exe",
    "url": "",
-   "img": "",
+   "img": "/gimg/fnf-sonic-exe.jpg",
    "genres": [
     "FNF",
     "Community Added",
@@ -1450,7 +1441,7 @@
    "slug": "time-shooter-3",
    "title": "Time Shooter 3",
    "url": "",
-   "img": "",
+   "img": "/gimg/time-shooter-3.jpg",
    "genres": [
     "Community Added",
     "Shooters"
@@ -1462,7 +1453,7 @@
    "slug": "happy-wheels",
    "title": "Happy Wheels",
    "url": "",
-   "img": "",
+   "img": "/gimg/happy-wheels.jpg",
    "genres": [
     "Community Added"
    ]
@@ -1473,7 +1464,7 @@
    "slug": "cod",
    "title": "COD",
    "url": "",
-   "img": "",
+   "img": "/gimg/cod.jpg",
    "genres": [
     "Community Added",
     "Shooters"
@@ -1485,7 +1476,7 @@
    "slug": "turbo-moto-racer",
    "title": "Turbo Moto Racer",
    "url": "",
-   "img": "",
+   "img": "/gimg/turbo-moto-racer.jpg",
    "genres": [
     "Community Added"
    ]
@@ -1496,7 +1487,7 @@
    "slug": "bad-parenting",
    "title": "Bad Parenting",
    "url": "",
-   "img": "",
+   "img": "/gimg/bad-parenting.jpg",
    "genres": [
     "Community Added",
     "Thriller"
@@ -1508,10 +1499,19 @@
    "slug": "blumgi-rocket",
    "title": "Blumgi Rocket",
    "url": "",
-   "img": "",
+   "img": "/gimg/blumgi-rocket.jpg",
    "genres": [
     "Community Added"
    ]
+  },
+  {
+   "id": "g-coreball",
+   "type": "game",
+   "slug": "coreball",
+   "title": "Coreball",
+   "url": "",
+   "img": "",
+   "genres": []
   },
   {
    "id": "g-mad-skills-motocross-2",
@@ -1552,7 +1552,7 @@
    "slug": "nebula-site-unblocker",
    "title": "Nebula Site Unblocker",
    "url": "",
-   "img": "",
+   "img": "/aimg/nebula-site-unblocker.jpg",
    "genres": []
   },
   {
@@ -1561,7 +1561,7 @@
    "slug": "leaderboards",
    "title": "Leaderboards",
    "url": "",
-   "img": "",
+   "img": "/aimg/leaderboards.jpg",
    "genres": []
   },
   {
@@ -1570,7 +1570,7 @@
    "slug": "chat",
    "title": "Chat",
    "url": "",
-   "img": "",
+   "img": "/aimg/chat.jpg",
    "genres": []
   },
   {
@@ -1579,7 +1579,7 @@
    "slug": "kahoot-bots",
    "title": "Kahoot Bots",
    "url": "",
-   "img": "",
+   "img": "/aimg/kahoot-bots.jpg",
    "genres": []
   },
   {
@@ -1588,7 +1588,7 @@
    "slug": "chatgpt",
    "title": "ChatGPT",
    "url": "",
-   "img": "",
+   "img": "/aimg/chatgpt.jpg",
    "genres": []
   },
   {
@@ -1597,7 +1597,7 @@
    "slug": "tiktok",
    "title": "TikTok",
    "url": "",
-   "img": "",
+   "img": "/aimg/tiktok.jpg",
    "genres": []
   },
   {
@@ -1606,7 +1606,7 @@
    "slug": "android-phone",
    "title": "Android Phone",
    "url": "",
-   "img": "",
+   "img": "/aimg/android-phone.jpg",
    "genres": []
   },
   {
@@ -1615,7 +1615,7 @@
    "slug": "ios-phone",
    "title": "iOS Phone",
    "url": "",
-   "img": "",
+   "img": "/aimg/ios-phone.jpg",
    "genres": []
   },
   {
@@ -1624,7 +1624,7 @@
    "slug": "southpark-moive",
    "title": "South Park Movie",
    "url": "",
-   "img": "",
+   "img": "/cimg/movies-southpark-moive.jpg",
    "genres": []
   },
   {
@@ -1633,7 +1633,7 @@
    "slug": "stans",
    "title": "Stans",
    "url": "",
-   "img": "",
+   "img": "/cimg/movies-stans.jpg",
    "genres": []
   },
   {
@@ -1642,7 +1642,7 @@
    "slug": "unlocked",
    "title": "Unlocked",
    "url": "",
-   "img": "",
+   "img": "/cimg/movies-unlocked.jpg",
    "genres": []
   },
   {
@@ -1651,7 +1651,7 @@
    "slug": "superman-movie",
    "title": "Superman",
    "url": "",
-   "img": "",
+   "img": "/cimg/movies-superman-movie.jpg",
    "genres": []
   },
   {
@@ -1660,7 +1660,115 @@
    "slug": "minecraft-movie",
    "title": "Minecraft Movie",
    "url": "",
-   "img": "",
+   "img": "/cimg/movies-minecraft-movie.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-deadpool",
+   "type": "movie",
+   "slug": "deadpool",
+   "title": "Deadpool",
+   "url": "",
+   "img": "/cimg/movies-deadpool.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-deadpool-2",
+   "type": "movie",
+   "slug": "deadpool-2",
+   "title": "Deadpool 2",
+   "url": "",
+   "img": "/cimg/movies-deadpool-2.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-deadpool-wolverine",
+   "type": "movie",
+   "slug": "deadpool-wolverine",
+   "title": "Deadpool & Wolverine",
+   "url": "",
+   "img": "/cimg/movies-deadpool-wolverine.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-cars",
+   "type": "movie",
+   "slug": "cars",
+   "title": "Cars",
+   "url": "",
+   "img": "/cimg/movies-cars.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-harry-potter",
+   "type": "movie",
+   "slug": "harry-potter",
+   "title": "Harry Potter",
+   "url": "",
+   "img": "/cimg/movies-harry-potter.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-harry-potter-2",
+   "type": "movie",
+   "slug": "harry-potter-2",
+   "title": "Harry Potter 2",
+   "url": "",
+   "img": "/cimg/movies-harry-potter-2.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-harry-potter-3",
+   "type": "movie",
+   "slug": "harry-potter-3",
+   "title": "Harry Potter 3",
+   "url": "",
+   "img": "/cimg/movies-harry-potter-3.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-harry-potter-4",
+   "type": "movie",
+   "slug": "harry-potter-4",
+   "title": "Harry Potter 4",
+   "url": "",
+   "img": "/cimg/movies-harry-potter-4.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-childs-play",
+   "type": "movie",
+   "slug": "childs-play",
+   "title": "Child's Play",
+   "url": "",
+   "img": "/cimg/movies-childs-play.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-childs-play-2",
+   "type": "movie",
+   "slug": "childs-play-2",
+   "title": "Child's Play 2",
+   "url": "",
+   "img": "/cimg/movies-childs-play-2.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-8mile",
+   "type": "movie",
+   "slug": "8mile",
+   "title": "8 Mile",
+   "url": "",
+   "img": "/cimg/movies-8mile.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-fnaf",
+   "type": "movie",
+   "slug": "fnaf",
+   "title": "Five Nights at Freddy's",
+   "url": "",
+   "img": "/cimg/movies-fnaf.jpg",
    "genres": []
   },
   {
@@ -1669,7 +1777,7 @@
    "slug": "despicable-me",
    "title": "Despicable Me",
    "url": "",
-   "img": "",
+   "img": "/cimg/movies-despicable-me.jpg",
    "genres": []
   },
   {
@@ -1678,7 +1786,43 @@
    "slug": "desoucable-me-2",
    "title": "Despicable Me 2",
    "url": "",
-   "img": "",
+   "img": "/cimg/movies-desoucable-me-2.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-the-long-walk",
+   "type": "movie",
+   "slug": "the-long-walk",
+   "title": "The Long Walk",
+   "url": "",
+   "img": "/cimg/movies-the-long-walk.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-lilo-stitch",
+   "type": "movie",
+   "slug": "lilo-stitch",
+   "title": "Lilo & Stitch",
+   "url": "",
+   "img": "/cimg/movies-lilo-stitch.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-42",
+   "type": "movie",
+   "slug": "42",
+   "title": "42",
+   "url": "",
+   "img": "/cimg/movies-42.jpg",
+   "genres": []
+  },
+  {
+   "id": "m-blue-lock-movie",
+   "type": "movie",
+   "slug": "blue-lock-movie",
+   "title": "Blue Lock: The Movie",
+   "url": "",
+   "img": "/cimg/movies-blue-lock-movie.jpg",
    "genres": []
   },
   {
@@ -1687,16 +1831,16 @@
    "slug": "southpark-series",
    "title": "South Park",
    "url": "",
-   "img": "",
+   "img": "/cimg/shows-southpark-series.jpg",
    "genres": []
   },
   {
-   "id": "s-squid-gaem",
+   "id": "s-squid-game",
    "type": "show",
-   "slug": "squid-gaem",
+   "slug": "squid-game",
    "title": "Squid Game",
    "url": "",
-   "img": "",
+   "img": "/cimg/shows-squid-game.jpg",
    "genres": []
   },
   {
@@ -1705,7 +1849,7 @@
    "slug": "hazbin-hotel",
    "title": "Hazbin Hotel",
    "url": "",
-   "img": "",
+   "img": "/cimg/shows-hazbin-hotel.jpg",
    "genres": []
   },
   {
@@ -1714,7 +1858,7 @@
    "slug": "dan-da-dan",
    "title": "Dan Da Dan",
    "url": "",
-   "img": "",
+   "img": "/cimg/anime-dan-da-dan.jpg",
    "genres": []
   },
   {
@@ -1723,7 +1867,7 @@
    "slug": "death-note",
    "title": "Death Note",
    "url": "",
-   "img": "",
+   "img": "/cimg/anime-death-note.jpg",
    "genres": []
   },
   {
@@ -1732,7 +1876,7 @@
    "slug": "blue-lock",
    "title": "Blue Lock",
    "url": "",
-   "img": "",
+   "img": "/cimg/anime-blue-lock.jpg",
    "genres": []
   }
  ],

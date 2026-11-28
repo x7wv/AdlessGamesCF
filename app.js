@@ -35,6 +35,8 @@ const initials = (t) => t.replace(/[^A-Za-z ]/g, "").split(" ").filter(Boolean).
 const card = (it) => h("a", { class: "card", href: itemPath(it) },
   h("div", { class: "pic", style: it.img ? `background-image:url("${it.img.replace(/"/g, "%22")}")` : null }, it.img ? "" : initials(it.title)),
   h("div", { class: "t" }, it.title));
+const tileFor = (it) => h("a", { class: "gtile", href: itemPath(it), title: it.title, "aria-label": it.title },
+  it.img ? h("img", { src: it.img, alt: it.title, loading: "lazy", onerror: (e) => { e.target.replaceWith(h("span", {}, it.title)); } }) : h("span", {}, it.title));
 const btn = (label, href, ext) => h("a", { class: "btn", href, ...(ext ? { target: "_blank", rel: "noopener" } : {}) }, label);
 
 function player(it) {
@@ -62,21 +64,20 @@ const pages = {
       SITE.discord ? h("div", { class: "upd" }, h("b", {}, "Community"), h("p", {}, "Discord for updates, announcements and suggestions: ", h("a", { href: SITE.discord, target: "_blank", rel: "noopener" }, SITE.discord))) : null);
   },
   allGames(genre) {
-    const games = SITE.items.filter((i) => i.type === "game").sort((a, b) => a.title.localeCompare(b.title));
-    const grid = h("div", { class: "grid" });
+    const games = SITE.items.filter((i) => i.type === "game");
+    const grid = h("div", { class: "ggrid tight" });
+    const cnt = h("p", { class: "gcount" });
     const f = h("input", { class: "filter", type: "search", placeholder: "Filter games…", "aria-label": "Filter games" });
     const draw = () => {
       const v = f.value.trim().toLowerCase();
       const list = games.filter((g) => (!genre || g.genres.includes(genre)) && g.title.toLowerCase().includes(v));
-      grid.replaceChildren(...(list.length ? list.map(card) : [h("p", { class: "empty" }, "No games found.")]));
+      const tot = games.filter((g) => !genre || g.genres.includes(genre)).length;
+      cnt.textContent = v ? `${list.length} of ${tot} games` : `${tot} game${tot === 1 ? "" : "s"}`;
+      grid.replaceChildren(...(list.length ? list.map(tileFor) : [h("p", { class: "empty" }, "No games found.")]));
     };
     f.addEventListener("input", draw);
     draw();
-    return h("div", {}, h("h1", {}, genre || "ALL GAMES"),
-      h("div", { class: "pills" },
-        h("a", { class: "pill" + (genre ? "" : " on"), href: "/all-games/" }, "All"),
-        SITE.genres.map((g) => h("a", { class: "pill" + (g === genre ? " on" : ""), href: "/all-games/genres/" + slug(g) + "/" }, g))),
-      f, grid);
+    return h("div", {}, h("h1", { class: "gh" }, genre || "ALL GAMES"), cnt, f, grid);
   },
   genres() {
     const tile = (label, href, img) => h("a", { class: "gtile", href, title: label, "aria-label": label },
@@ -88,20 +89,22 @@ const pages = {
   },
   apps() {
     return h("div", {}, h("h1", {}, "APPS"),
-      h("div", { class: "grid" }, SITE.items.filter((i) => i.type === "app").map(card)));
+      h("div", { class: "ggrid tight" }, SITE.items.filter((i) => i.type === "app").map(tileFor)));
   },
   addGame() {
     return h("div", { class: "hero" }, h("h1", {}, "ADD A GAME/Report a Bug"), h("div", { style: "height:40px" }),
       h("div", { class: "btnrow", style: "max-width:520px" }, btn("SUGGEST A GAME/REPORT A BUG", SITE.addGameForm || "#", true)));
   },
-  cinema() {
-    const sec = (title, type) => {
-      const l = SITE.items.filter((i) => i.type === type);
-      return l.length ? [h("h2", {}, title), h("div", { class: "grid" }, l.map(card))] : null;
-    };
+  cinema(only) {
+    const sec = (title, type, limit, more) => { const all = SITE.items.filter(i=>i.type===type); const l = limit ? all.slice(0,limit) : all; if(!l.length) return null;
+        return h("div",{class:"ggrid cin"}, h("h2",{class:"ch"},title), l.map(tileFor), more && all.length>l.length ? h("div",{}, btn("Load More", more)) : null); };
+      if (only) {
+      const m = { movies: ["Movies", "movie"], shows: ["Shows", "show"], anime: ["Anime", "anime"] }[only];
+      return h("div", {}, h("h1", { class: "gh" }, m[0]), h("div", { class: "ggrid cin tight" }, SITE.items.filter((i) => i.type === m[1]).map(tileFor)));
+    }
     return h("div", {}, h("h1", {}, "Cinema"),
       SITE.addMovieForm ? h("div", { class: "btnrow", style: "max-width:260px;margin:20px auto 0" }, btn("Add a Movie", SITE.addMovieForm, true)) : null,
-      sec("MOVIES", "movie"), sec("SHOWS", "show"), sec("Anime", "anime"));
+      sec("MOVIES", "movie", 5, "/cinema/movies/"), sec("SHOWS", "show", 5, "/cinema/shows/"), sec("Anime", "anime", 5, "/cinema/anime/"));
   },
   credits() {
     return h("div", {}, h("h1", {}, "Credits"), h("div", { style: "height:30px" }),
@@ -141,7 +144,8 @@ function route() {
     el = g ? pages.allGames(g) : null;
   } else if (path === "/apps") el = pages.apps();
   else if (path === "/add-a-game") el = pages.addGame();
-  else if (path === "/cinema" || /^\/cinema\/(movies|shows|anime)$/.test(path)) el = pages.cinema();
+  else if (path === "/cinema") el = pages.cinema();
+  else if ((r = m(/^\/cinema\/(movies|shows|anime)$/))) el = pages.cinema(r[1]);
   else if (path === "/credits") el = pages.credits();
   else {
     const hit = SITE.items.find((i) => itemPath(i).replace(/\/$/, "") === path.replace(/^(\/)adm\//, "/"));

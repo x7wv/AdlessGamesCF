@@ -40,12 +40,13 @@ const tileFor = (it) => h("a", { class: "gtile", href: itemPath(it), title: it.t
 const btn = (label, href, ext) => h("a", { class: "btn", href, ...(ext ? { target: "_blank", rel: "noopener" } : {}) }, label);
 
 function player(it) {
-  if (!it.url) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
-  const f = h("iframe", { src: it.url, allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
+  const src = it.html ? "/api/game/" + it.type + "-" + it.slug : it.url;
+  if (!src) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
+  const f = h("iframe", { src, ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : {}), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
   return h("div", { class: "player" }, f,
     h("div", { class: "bar" },
       h("button", { class: "btn", onclick: () => (f.requestFullscreen || f.webkitRequestFullscreen || (() => {})).call(f) }, "Fullscreen"),
-      h("a", { class: "btn", href: it.url, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab")));
+      h("a", { class: "btn", href: src, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab")));
 }
 
 const pages = {

@@ -5,9 +5,11 @@
 
 const MAX_IMG = 4 * 1024 * 1024;
 const MAX_SITE = 2 * 1024 * 1024;
+const MAX_GAME = 5 * 1024 * 1024;
+const GKEY = /^[a-z0-9_-]{1,130}$/;
 const IMG_TYPES = { "image/png": 1, "image/jpeg": 1, "image/webp": 1, "image/gif": 1 };
 const SAFE_URL = /^https?:\/\/[^\s"'<>]+$/i;
-const SAFE_IMG = /^(https?:\/\/[^\s"'<>]+|\/api\/img\/[a-f0-9]{16})$/i;
+const SAFE_IMG = /^(https?:\/\/[^\s"'<>]+|\/api\/img\/[a-f0-9]{16}|\/(gimg|cimg|aimg)\/[a-z0-9._-]+)$/i;
 const TYPES = ["game", "app", "movie", "show", "anime"];
 
 const json = (data, status = 200, extra = {}) =>
@@ -48,7 +50,7 @@ function clean(body) {
       id: str(it.id, 80) || `${type[0]}-${slug}`,
       type, slug,
       title: str(it.title, 200) || slug,
-      url, img,
+      url, img, html: it.html === true,
       genres: (Array.isArray(it.genres) ? it.genres : []).slice(0, 20).map((g) => str(g, 60)).filter((g) => out.genres.includes(g)),
     });
   }
@@ -103,6 +105,21 @@ async function api(request, env, url) {
     });
   }
 
+  if (path.startsWith("/api/game/") && method === "GET") {
+    const key = path.slice(10);
+    if (!env.SITE || !GKEY.test(key)) return new Response("Not found", { status: 404 });
+    const v = await env.SITE.get("game:" + key);
+    if (v === null) return new Response("Not found", { status: 404 });
+    return new Response(v, {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-cache",
+        // runs the pasted game in an isolated origin: it can't touch the site or the editor
+        "content-security-policy": "sandbox allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads",
+      },
+    });
+  }
+
   // everything below needs the password
   if (!(await authed(request, env))) {
     await new Promise((r) => setTimeout(r, 700));
@@ -117,6 +134,16 @@ async function api(request, env, url) {
     try { data = clean(JSON.parse(raw)); } catch (e) { return json({ error: e.message }, 400); }
     await env.SITE.put("site", JSON.stringify(data));
     return json({ ok: true, items: data.items.length });
+  }
+  if (path.startsWith("/api/game/") && (method === "PUT" || method === "DELETE")) {
+    const key = path.slice(10);
+    if (!GKEY.test(key)) return json({ error: "Bad game id" }, 400);
+    if (method === "DELETE") { await env.SITE.delete("game:" + key); return json({ ok: true }); }
+    const raw = await request.text();
+    if (!raw.trim()) return json({ error: "Empty HTML" }, 400);
+    if (raw.length > MAX_GAME) return json({ error: "That HTML is over 5 MB" }, 413);
+    await env.SITE.put("game:" + key, raw);
+    return json({ ok: true, size: raw.length });
   }
   if (path === "/api/img" && method === "POST") {
     const type = (request.headers.get("content-type") || "").split(";")[0].trim();

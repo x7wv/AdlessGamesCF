@@ -121,6 +121,8 @@ window.renderAdmin = function (root) {
     const sl = h("input", { value: f.slug });
     const type = h("select", {}, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === f.type ? { selected: "" } : {}) }, v[0])));
     const url = h("input", { value: f.url, placeholder: "https://… (the game's embed link)" });
+    const code = h("textarea", { rows: 6, placeholder: f.html ? "(HTML already saved. Paste new code here to replace it.)" : "Or paste the game's full HTML code here (<!DOCTYPE html> …)", style: "font-family:monospace;font-size:12px" });
+    let dropHtml = false;
     const img = h("input", { value: f.img, placeholder: "Picture URL (optional)" });
     const prev = h("div", { class: "th", style: "width:120px;height:75px;background:#222 center/cover;margin-top:8px" });
     const setPrev = () => { prev.style.backgroundImage = img.value ? `url("${img.value.replace(/"/g, "%22")}")` : "none"; };
@@ -141,15 +143,28 @@ window.renderAdmin = function (root) {
       h("label", {}, "Link slug (the end of the page address)"), sl,
       h("label", {}, "Game / embed URL"), url,
       h("p", { class: "hint" }, "Paste the link that opens the game. You can also paste the whole <iframe> code and I'll pull the link out."),
+      h("label", {}, "Game HTML code"), code,
+      h("p", { class: "hint" }, "For games that are a page of HTML code instead of a link. It runs in a sealed box, so it can't touch the site. Saves when you press Done."),
+      f.html ? h("button", { class: "b g", onclick: (e) => { dropHtml = true; code.value = ""; e.target.textContent = "HTML will be removed when you press Done"; } }, "Remove saved HTML") : null,
       h("label", {}, "Picture"), h("div", { class: "row" }, img, h("button", { class: "b g", onclick: async () => { const u = await pickImage(); if (u) { img.value = u; setPrev(); } } }, "Choose / upload")), prev,
       data.genres.length ? [h("label", {}, "Genres"), h("div", { class: "chk" }, chks.map(([g, c]) => h("label", {}, c, g)))] : null,
       err,
       h("div", { class: "row", style: "margin-top:16px" },
-        h("button", { class: "b", onclick: () => {
+        h("button", { class: "b", onclick: async () => {
           const s = slugify(sl.value || title.value);
           if (!title.value.trim() || !s) { err.textContent = "Needs a title."; return; }
           if (url.value.trim() && !/^https?:\/\//i.test(url.value.trim())) { err.textContent = "The URL has to start with https://"; return; }
           if (data.items.some((x) => x !== it && x.type === type.value && x.slug === s)) { err.textContent = "Another entry already uses that slug."; return; }
+          const oldKey = it.type + "-" + it.slug, newKey = type.value + "-" + s;
+          try {
+            const have = code.value.trim();
+            if (have) { await call("/api/game/" + newKey, { method: "PUT", headers: { "content-type": "text/html" }, body: have }); it.html = true; }
+            else if (dropHtml) { await call("/api/game/" + oldKey, { method: "DELETE" }); it.html = false; }
+            else if (it.html && it.slug && oldKey !== newKey) {
+              const r = await fetch("/api/game/" + oldKey); const t = await r.text();
+              await call("/api/game/" + newKey, { method: "PUT", headers: { "content-type": "text/html" }, body: t });
+            }
+          } catch (e) { err.textContent = "Couldn't save the HTML: " + e.message; return; }
           Object.assign(it, { type: type.value, title: title.value.trim(), slug: s, url: url.value.trim(), img: img.value.trim(), genres: chks.filter(([, c]) => c.checked).map(([g]) => g) });
           if (!it.id) it.id = type.value[0] + "-" + s;
           if (isNew) data.items.push(it);
@@ -162,9 +177,9 @@ window.renderAdmin = function (root) {
   }
 
   function itemsTab() {
-    const list = data.items.filter((i) => i.type === typeFilter && i.title.toLowerCase().includes(query.toLowerCase()) && (!onlyMissing || !i.url))
+    const list = data.items.filter((i) => i.type === typeFilter && i.title.toLowerCase().includes(query.toLowerCase()) && (!onlyMissing || !(i.url || i.html)))
       .sort((a, b) => a.title.localeCompare(b.title));
-    const missing = data.items.filter((i) => i.type === typeFilter && !i.url).length;
+    const missing = data.items.filter((i) => i.type === typeFilter && !(i.url || i.html)).length;
     const q = h("input", { value: query, placeholder: "Search…", oninput: (e) => { query = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder='Search…']"); n.focus(); n.setSelectionRange(pos, pos); } });
     return [
       h("div", { class: "row" },
@@ -175,7 +190,7 @@ window.renderAdmin = function (root) {
       h("div", { style: "margin-top:10px" }, list.map((i) => h("div", { class: "item" },
         h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
         h("div", { class: "nm" }, i.title),
-        i.url ? h("span", { class: "ok" }, "has link") : h("span", { class: "no" }, "no link"),
+        (i.url || i.html) ? h("span", { class: "ok" }, i.html ? "has HTML" : "has link") : h("span", { class: "no" }, "no link"),
         h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit")))),
       list.length ? null : h("p", { class: "empty" }, "Nothing here."),
     ];

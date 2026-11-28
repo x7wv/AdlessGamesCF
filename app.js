@@ -46,7 +46,19 @@ function player(it) {
   return h("div", { class: "player" }, f,
     h("div", { class: "bar" },
       h("button", { class: "btn", onclick: () => (f.requestFullscreen || f.webkitRequestFullscreen || (() => {})).call(f) }, "Fullscreen"),
-      h("a", { class: "btn", href: src, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab")));
+      h("button", { class: "btn", onclick: () => {
+        const w = window.open("about:blank", "_blank");
+        if (!w) { alert("Your browser blocked the pop-up. Allow pop-ups for this site and try again."); return; }
+        const d = w.document;
+        d.title = "about:blank";
+        d.body.style.cssText = "margin:0;background:#000;height:100vh";
+        const fr = d.createElement("iframe");
+        fr.src = new URL(src, location.href).href;
+        fr.allow = "fullscreen; gamepad; autoplay; clipboard-write";
+        fr.setAttribute("allowfullscreen", "");
+        fr.style.cssText = "border:0;width:100%;height:100%";
+        d.body.append(fr);
+      } }, "Open in about:blank")));
 }
 
 const pages = {

@@ -46,10 +46,15 @@ const embed = (u) => {
   return m ? "https://drive.google.com/file/d/" + m[1] + "/preview" : u;
 };
 
+const canProxy = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !/(^|\.)(drive\.google\.com|youtube\.com|youtu\.be)$/.test(x.hostname); } catch { return false; } };
+const viaProxy = (u) => { const x = new URL(u); return "/px/" + x.hostname + x.pathname + x.search; };
+
 function player(it) {
-  const src = it.html ? "/api/game/" + it.type + "-" + it.slug : embed(it.url);
-  if (!src) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
-  const f = h("iframe", { src, ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : {}), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
+  const direct = it.html ? "/api/game/" + it.type + "-" + it.slug : embed(it.url);
+  if (!direct) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
+  const proxiable = !it.html && canProxy(direct);
+  const cur = () => (proxiable && it.proxy ? viaProxy(direct) : direct);
+  const f = h("iframe", { src: cur(), ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : {}), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
   return h("div", { class: "player" }, f,
     h("div", { class: "bar" },
       h("button", { class: "btn", onclick: () => (f.requestFullscreen || f.webkitRequestFullscreen || (() => {})).call(f) }, "Fullscreen"),
@@ -60,7 +65,7 @@ function player(it) {
         d.title = "about:blank";
         d.body.style.cssText = "margin:0;background:#000;height:100vh";
         const fr = d.createElement("iframe");
-        fr.src = new URL(src, location.href).href;
+        fr.src = new URL(cur(), location.href).href;
         fr.allow = "fullscreen; gamepad; autoplay; clipboard-write";
         fr.setAttribute("allowfullscreen", "");
         fr.style.cssText = "border:0;width:100%;height:100%";

@@ -12,6 +12,88 @@ const SAFE_URL = /^https?:\/\/[^\s"'<>]+$/i;
 const SAFE_IMG = /^(https?:\/\/[^\s"'<>]+|\/api\/img\/[a-f0-9]{16}|\/(gimg|cimg|aimg)\/[a-z0-9._-]+)$/i;
 const TYPES = ["game", "app", "movie", "show", "anime"];
 
+// ---------- game proxy ----------
+// Only hosts the owner has set up (games switched to proxy in the editor, or the extra hosts list) can be reached, so this is not an open proxy.
+const HOST_OK = /^(?=.{3,200}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}$/;
+const NEVER = /(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com)$/;
+const TEXTY = /^(text\/(html|css|javascript|plain|xml)|application\/(javascript|x-javascript|json|xml)|image\/svg\+xml)/i;
+const SANDBOX = "sandbox allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
+
+async function allowedHosts(env, request) {
+  const site = await loadSite(env, request);
+  const set = new Set(site.proxyHosts || []);
+  for (const it of site.items || []) {
+    try { if (it.url && it.proxy) set.add(new URL(it.url).hostname.toLowerCase()); } catch {}
+  }
+  for (const h of [...set]) if (NEVER.test(h) || !HOST_OK.test(h)) set.delete(h);
+  return set;
+}
+
+async function proxy(request, env, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  const m = url.pathname.match(/^\/px\/([^/]+)(\/.*)?$/);
+  if (!m) return new Response("Not found", { status: 404 });
+  const host = m[1].toLowerCase();
+  const hosts = await allowedHosts(env, request);
+  if (!hosts.has(host)) return new Response("That host isn't set up for the proxy.", { status: 403 });
+
+  const target = "https://" + host + (m[2] || "/") + url.search;
+  const hdr = new Headers();
+  for (const k of ["range", "accept", "accept-language", "if-none-match", "if-modified-since"]) {
+    const v = request.headers.get(k); if (v) hdr.set(k, v);
+  }
+  hdr.set("user-agent", request.headers.get("user-agent") || "Mozilla/5.0");
+  let up;
+  try { up = await fetch(target, { method: request.method, headers: hdr, redirect: "manual" }); }
+  catch (e) { return new Response("Couldn't reach " + host, { status: 502 }); }
+
+  const out = new Headers();
+  for (const k of ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified", "cache-control", "content-disposition"]) {
+    const v = up.headers.get(k); if (v) out.set(k, v);
+  }
+  out.set("access-control-allow-origin", "*");
+  out.set("cross-origin-resource-policy", "cross-origin");
+  out.set("x-content-type-options", "nosniff");
+
+  if (up.status >= 300 && up.status < 400 && up.headers.get("location")) {
+    try {
+      const to = new URL(up.headers.get("location"), target);
+      const th = to.hostname.toLowerCase();
+      if (!hosts.has(th)) return new Response("Redirected to a host that isn't set up for the proxy: " + th, { status: 502 });
+      out.set("location", "/px/" + th + to.pathname + to.search);
+      return new Response(null, { status: up.status, headers: out });
+    } catch { return new Response("Bad redirect", { status: 502 }); }
+  }
+
+  const ctype = (up.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const isHtml = ctype === "text/html" || ctype === "application/xhtml+xml";
+  if (isHtml) out.set("content-security-policy", SANDBOX);
+  if (!TEXTY.test(ctype) || request.method === "HEAD") {
+    return new Response(request.method === "HEAD" ? null : up.body, { status: up.status, headers: out });
+  }
+  let text = await up.text();
+  text = rewrite(text, hosts, host, isHtml, ctype);
+  out.delete("content-length"); out.delete("etag"); out.delete("content-range");
+  return new Response(text, { status: up.status, headers: out });
+}
+
+// point links that go to proxied hosts (or to the page's own host root) back through /px/
+function rewrite(text, hosts, host, isHtml, ctype) {
+  for (const h of hosts) {
+    const esc = h.replace(/\./g, "\\.");
+    text = text.replace(new RegExp("(?:https?:)?(\\\\?/)\\\\?/" + esc + "(?=[/\\\\\"'?#)\\s<>]|$)", "gi"), (_m, sl) => "/px/".replace(/\//g, sl) + h);
+  }
+  const pre = "/px/" + host;
+  if (isHtml) {
+    text = text.replace(/(\s(?:src|href|action|data-src|poster)\s*=\s*["'])\/(?!\/|px\/)/gi, "$1" + pre + "/");
+    text = text.replace(/(<meta[^>]+content\s*=\s*["']\d+;\s*url=)\/(?!\/|px\/)/gi, "$1" + pre + "/");
+  }
+  if (isHtml || ctype === "text/css") {
+    text = text.replace(/url\(\s*(["']?)\/(?!\/|px\/)/gi, "url($1" + pre + "/");
+  }
+  return text;
+}
+
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
     status,
@@ -50,7 +132,7 @@ function clean(body) {
       id: str(it.id, 80) || `${type[0]}-${slug}`,
       type, slug,
       title: str(it.title, 200) || slug,
-      url, img, html: it.html === true,
+      url, img, html: it.html === true, proxy: it.proxy === true,
       episodes: (Array.isArray(it.episodes) ? it.episodes : []).slice(0, 600).map((e) => {
         const u = str(e && e.url, 2000).trim();
         if (u && !SAFE_URL.test(u)) throw new Error(`"${slug}": episode link must start with http(s)://`);
@@ -64,6 +146,9 @@ function clean(body) {
     name: str(c.name, 100),
     youtube: /^[\w-]{6,20}$/.test(c.youtube || "") ? c.youtube : "",
   }));
+  out.proxyHosts = (Array.isArray(body.proxyHosts) ? body.proxyHosts : []).slice(0, 100)
+    .map((x) => str(x, 200).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[\/:?#].*$/, ""))
+    .filter((x) => HOST_OK.test(x));
   for (const k of ["discord", "addGameForm", "addMovieForm"]) {
     const v = str(body[k], 500).trim();
     if (v && !SAFE_URL.test(v)) throw new Error(`${k} must be an http(s) link`);
@@ -183,6 +268,10 @@ async function api(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/px/")) {
+      try { return await proxy(request, env, url); }
+      catch (e) { return new Response("Proxy error: " + e.message, { status: 500 }); }
+    }
     if (url.pathname.startsWith("/api/")) {
       try { return await api(request, env, url); }
       catch (e) { return json({ error: "Server error: " + e.message }, 500); }

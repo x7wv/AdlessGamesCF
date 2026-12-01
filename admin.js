@@ -121,6 +121,7 @@ window.renderAdmin = function (root) {
     const sl = h("input", { value: f.slug });
     const type = h("select", {}, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === f.type ? { selected: "" } : {}) }, v[0])));
     const url = h("input", { value: f.url, placeholder: "https://… (the game's embed link)" });
+    const px = h("input", { type: "checkbox", style: "width:auto", ...(f.proxy ? { checked: "" } : {}) });
     const code = h("textarea", { rows: 6, placeholder: f.html ? "(HTML already saved. Paste new code here to replace it.)" : "Or paste the game's full HTML code here (<!DOCTYPE html> …)", style: "font-family:monospace;font-size:12px" });
     let dropHtml = false;
     const isCin = ["movie", "show", "anime"].includes(f.type);
@@ -147,6 +148,7 @@ window.renderAdmin = function (root) {
       h("label", {}, "Link slug (the end of the page address)"), sl,
       h("label", {}, "Game / embed URL"), url,
       h("p", { class: "hint" }, "Paste the link that opens the game. You can also paste the whole <iframe> code and I'll pull the link out."),
+      h("label", { style: "display:flex;gap:8px;align-items:center;margin-top:10px" }, px, "Load this through the proxy (turn on when the game's website is blocked)"),
       h("label", {}, "Episodes / parts (Google Drive links)"), eps,
       h("p", { class: "hint" }, "For shows, anime or multi-part movies. Paste the Drive share link for each. Leave empty and use the single link above for a normal movie."),
       h("label", {}, "Game HTML code"), code,
@@ -169,6 +171,7 @@ window.renderAdmin = function (root) {
             episodes.push({ season: parts.length > 1 ? parts[0] : "", title: parts.length > 1 ? parts[1] : parts[0] || "Episode " + (n + 1), url: link });
           }
           it.episodes = episodes;
+          it.proxy = px.checked;
           const oldKey = it.type + "-" + it.slug, newKey = type.value + "-" + s;
           try {
             const have = code.value.trim();
@@ -200,11 +203,14 @@ window.renderAdmin = function (root) {
         h("select", { onchange: (e) => { typeFilter = e.target.value; show(); } }, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === typeFilter ? { selected: "" } : {}) }, v[0] + " (" + data.items.filter((i) => i.type === k).length + ")"))),
         q,
         h("button", { class: "b", onclick: () => editItem({ type: typeFilter, title: "", slug: "", url: "", img: "", genres: [] }, true) }, "+ Add new")),
+      h("div", { class: "row", style: "margin:8px 0" },
+        h("button", { class: "b g", onclick: () => { const n = list.filter((i) => i.url && !i.proxy).length; if (!n) { alert("Nothing to change."); return; } if (!confirm("Turn the proxy ON for " + n + " listed entries that have a link?")) return; list.forEach((i) => { if (i.url) i.proxy = true; }); mark(); show(); } }, "Proxy ON for all listed"),
+        h("button", { class: "b g", onclick: () => { if (!confirm("Turn the proxy OFF for all listed entries?")) return; list.forEach((i) => { i.proxy = false; }); mark(); show(); } }, "Proxy OFF for all listed")),
       h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(onlyMissing ? { checked: "" } : {}), onchange: (e) => { onlyMissing = e.target.checked; show(); } }), "Only show ones with no link yet (" + missing + ")"),
       h("div", { style: "margin-top:10px" }, list.map((i) => h("div", { class: "item" },
         h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
         h("div", { class: "nm" }, i.title),
-        (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") : h("span", { class: "no" }, "no link"),
+        (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, (i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") + (i.proxy ? " · proxy" : "")) : h("span", { class: "no" }, "no link"),
         h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit")))),
       list.length ? null : h("p", { class: "empty" }, "Nothing here."),
     ];
@@ -272,6 +278,9 @@ window.renderAdmin = function (root) {
     };
     draw();
     return [wrap, h("button", { class: "b", onclick: () => { data.credits.push({ name: "", youtube: "" }); mark(); draw(); } }, "+ Add credit"),
+      h("h2", {}, "Proxy"),
+      h("label", {}, "Extra hosts the proxy may reach (one per line, like cdn.example.com). Games you switch to the proxy are added automatically. Use this for sites a game loads its files from."),
+      h("textarea", { rows: 5, style: "font-family:monospace;font-size:12px", oninput: (e) => { data.proxyHosts = e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean); mark(); } }, (data.proxyHosts || []).join("\n")),
       h("h2", {}, "Form links"),
       h("label", {}, "Suggest a game / report a bug form"), h("input", { value: data.addGameForm || "", oninput: (e) => { data.addGameForm = e.target.value.trim(); mark(); } }),
       h("label", {}, "Add a movie form"), h("input", { value: data.addMovieForm || "", oninput: (e) => { data.addMovieForm = e.target.value.trim(); mark(); } })];

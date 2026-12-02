@@ -19,6 +19,46 @@ const NEVER = /(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com
 const TEXTY = /^(text\/(html|css|javascript|plain|xml)|application\/(javascript|x-javascript|json|xml)|image\/svg\+xml)/i;
 const SANDBOX = "sandbox allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
 
+// ---------- built-in ad blocker ----------
+// A best-effort filter, not a guarantee: it strips known ad-network embeds out of the
+// HTML before it reaches the visitor, and blocks pop-up/pop-under windows. It can't catch
+// every ad (some sites deliberately disguise ads as ordinary game files), so it's one more
+// layer on top of the proxy, not a replacement for it.
+const AD_HOSTS = [
+  "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+  "googletagmanager.com", "googletagservices.com", "adservice.google.com", "imasdk.googleapis.com",
+  "amazon-adsystem.com", "2mdn.net", "adnxs.com", "adsrvr.org", "pubmatic.com", "rubiconproject.com",
+  "openx.net", "smartadserver.com", "adform.net", "criteo.com", "media.net", "yieldmo.com",
+  "sharethrough.com", "teads.tv", "moatads.com", "scorecardresearch.com", "quantserve.com",
+  "taboola.com", "outbrain.com", "revcontent.com", "mgid.com", "zedo.com",
+  "propellerads.com", "propellerclick.com", "popads.net", "poper.ads", "popmyads.com",
+  "exoclick.com", "juicyads.com", "trafficjunky.net", "adsterra.com", "hilltopads.net",
+  "clickadu.com", "adcash.com", "bidvertiser.com", "adroll.com", "chartboost.com",
+  "applovin.com", "vungle.com", "ironsrc.com", "unityads.unity3d.com", "ads.yahoo.com",
+  "advertising.com", "adtech.de", "serving-sys.com", "contextweb.com", "casalemedia.com",
+  "bluekai.com", "adsymptotic.com", "adk2.com", "adsafeprotected.com", "ad-score.com",
+];
+
+// one combined pattern for "this src points at a known ad host", built once at startup
+const AD_HOST_ALT = AD_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|");
+const AD_HOST_MATCH = "(?:https?:)?//(?:[a-z0-9-]+\\.)*(?:" + AD_HOST_ALT + ")(?=[/\"'?#)\\s<>]|$)";
+const AD_SCRIPT_RE = new RegExp("<script\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*>\\s*<\\/script\\s*>", "gi");
+const AD_IFRAME_RE = new RegExp("<iframe\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*>\\s*<\\/iframe\\s*>", "gi");
+const AD_IMG_RE = new RegExp("<img\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*\\/?>", "gi");
+
+// strip known ad-network <script>/<iframe>/<img> embeds and block pop-up/pop-under windows
+function stripAds(text) {
+  text = text.replace(AD_SCRIPT_RE, "");
+  text = text.replace(AD_IFRAME_RE, "");
+  text = text.replace(AD_IMG_RE, "");
+  const guard = "<script>(function(){try{window.open=function(){return null;};}catch(e){}})();</script>";
+  if (/<head[^>]*>/i.test(text)) text = text.replace(/<head[^>]*>/i, (m) => m + guard);
+  else if (/<html[^>]*>/i.test(text)) text = text.replace(/<html[^>]*>/i, (m) => m + guard);
+  else text = guard + text;
+  return text;
+}
+
+
 async function allowedHosts(env, request) {
   const site = await loadSite(env, request);
   const set = new Set(site.proxyHosts || []);
@@ -72,6 +112,7 @@ async function proxy(request, env, url) {
     return new Response(request.method === "HEAD" ? null : up.body, { status: up.status, headers: out });
   }
   let text = await up.text();
+  if (isHtml) text = stripAds(text);
   text = rewrite(text, hosts, host, isHtml, ctype);
   out.delete("content-length"); out.delete("etag"); out.delete("content-range");
   return new Response(text, { status: up.status, headers: out });
@@ -200,7 +241,7 @@ async function api(request, env, url) {
     if (!env.SITE || !GKEY.test(key)) return new Response("Not found", { status: 404 });
     const v = await env.SITE.get("game:" + key);
     if (v === null) return new Response("Not found", { status: 404 });
-    return new Response(v, {
+    return new Response(stripAds(v), {
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-cache",

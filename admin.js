@@ -1,361 +1,327 @@
-// Editor UI, loaded only on /admin
-window.renderAdmin = function (root) {
-  const h = window.h;
-  const KEY = "adless_admin_pw";
-  const LAST = "adless_admin_last";
-  const IDLE_MS = 15 * 60 * 1000; // auto-forget the password after 15 minutes of no activity
-  let pw = "";
-  try {
-    const last = +(sessionStorage.getItem(LAST) || 0);
-    if (last && Date.now() - last > IDLE_MS) { sessionStorage.removeItem(KEY); sessionStorage.removeItem(LAST); }
-    else pw = sessionStorage.getItem(KEY) || "";
-  } catch {}
-  const touch = () => { try { sessionStorage.setItem(LAST, String(Date.now())); } catch {} };
-  if (pw) touch();
-  ["click", "keydown", "input"].forEach((ev) => root.addEventListener(ev, () => { if (pw) touch(); }));
-  let data = null;      // working copy
-  let dirty = false;
-  let tab = "items";
-  let typeFilter = "game", query = "", onlyMissing = false;
-  let linkFilter = "", proxyFilter = "all";
-  let selected = new Set();
-  const keyOf = (i) => i.type + "|" + i.slug;
-  const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
-  let imgs = null;
+// Cloudflare Pages worker: static site + tiny admin API.
+// Bindings needed (Pages > Settings > Bindings / Variables):
+//   SITE            KV namespace (stores site data + uploaded pictures)
+//   ADMIN_PASSWORD  Secret (the editor password)
 
-  const style = h("style", {}, `
-  .ad{max-width:1000px;margin:0 auto;font-size:15px}
-  .ad h1{font-size:32px;line-height:44px}
-  .ad .tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:18px 0}
-  .ad .tabs button{background:#111;color:#fff;border:1px solid #444;padding:8px 16px;cursor:pointer;font:600 14px Poppins,sans-serif}
-  .ad .tabs button.on{background:#ebe0d7;color:#1c1c1c;border-color:#ebe0d7}
-  .ad input,.ad select,.ad textarea{background:#111;color:#fff;border:1px solid #444;padding:9px 11px;font:400 15px Poppins,sans-serif;width:100%}
-  .ad textarea{min-height:110px;resize:vertical}
-  .ad label{display:block;margin:12px 0 4px;color:#bbb;font-size:13px}
-  .ad .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .ad .row>*{flex:1;min-width:140px;width:auto}
-  .ad .b{background:#ebe0d7;color:#1c1c1c;border:0;padding:9px 18px;font:600 14px Poppins,sans-serif;cursor:pointer;flex:none;width:auto;min-width:0}
-  .ad .b.g{background:#222;color:#fff;border:1px solid #555}
-  .ad .b.r{background:#5a1d1d;color:#fff}
-  .ad .item{display:flex;gap:12px;align-items:center;border-bottom:1px solid #222;padding:8px 4px}
-  .ad .item .th{width:64px;height:40px;background:#222 center/cover;flex:none}
-  .ad .item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .ad .ok{color:#7ddc8f;font-size:12px;flex:none}.ad .no{color:#e7a35b;font-size:12px;flex:none}
-  .ad .save{position:sticky;top:0;z-index:15;background:#000;border-bottom:1px solid #333;padding:10px 0;display:flex;gap:12px;align-items:center;justify-content:center}
-  .ad .msg{font-size:14px}.ad .err{color:#ff8b8b}.ad .good{color:#7ddc8f}
-  .ad .modal{position:fixed;inset:0;background:#000c;z-index:50;overflow:auto;padding:20px}
-  .ad .panel{background:#0d0d0d;border:1px solid #444;max-width:640px;margin:0 auto;padding:22px}
-  .ad .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px}
-  .ad .imgs div{background:#111;border:1px solid #333;padding:6px;font-size:12px}
-  .ad .imgs img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;cursor:pointer}
-  .ad .chk{display:flex;flex-wrap:wrap;gap:6px 16px}.ad .chk label{display:flex;gap:6px;align-items:center;margin:0;color:#ddd;font-size:14px}.ad .chk input{width:auto}
-  .ad .hint{color:#999;font-size:13px;margin:4px 0 0}
-  `);
-  const mount = (...kids) => root.replaceChildren(style, h("div", { class: "ad" }, ...kids));
+const MAX_IMG = 4 * 1024 * 1024;
+const MAX_SITE = 2 * 1024 * 1024;
+const MAX_GAME = 5 * 1024 * 1024;
+const GKEY = /^[a-z0-9_-]{1,130}$/;
+const IMG_TYPES = { "image/png": 1, "image/jpeg": 1, "image/webp": 1, "image/gif": 1 };
+const SAFE_URL = /^https?:\/\/[^\s"'<>]+$/i;
+const SAFE_IMG = /^(https?:\/\/[^\s"'<>]+|\/api\/img\/[a-f0-9]{16}|\/(gimg|cimg|aimg)\/[a-z0-9._-]+)$/i;
+const TYPES = ["game", "app", "movie", "show", "anime"];
 
-  async function call(path, opts = {}) {
-    const r = await fetch(path, { ...opts, headers: { "x-admin-password": pw, ...(opts.headers || {}) } });
-    let j = {};
-    try { j = await r.json(); } catch {}
-    if (!r.ok) throw new Error(j.error || "Request failed (" + r.status + ")");
-    return j;
+// ---------- game proxy ----------
+// Only hosts the owner has set up (games switched to proxy in the editor, or the extra hosts list) can be reached, so this is not an open proxy.
+const HOST_OK = /^(?=.{3,200}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}$/;
+const NEVER = /(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com)$/;
+const TEXTY = /^(text\/(html|css|javascript|plain|xml)|application\/(javascript|x-javascript|json|xml)|image\/svg\+xml)/i;
+const SANDBOX = "sandbox allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
+
+// ---------- built-in ad blocker ----------
+// A best-effort filter, not a guarantee: it strips known ad-network embeds out of the
+// HTML before it reaches the visitor, and blocks pop-up/pop-under windows. It can't catch
+// every ad (some sites deliberately disguise ads as ordinary game files), so it's one more
+// layer on top of the proxy, not a replacement for it.
+const AD_HOSTS = [
+  "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+  "googletagmanager.com", "googletagservices.com", "adservice.google.com", "imasdk.googleapis.com",
+  "amazon-adsystem.com", "2mdn.net", "adnxs.com", "adsrvr.org", "pubmatic.com", "rubiconproject.com",
+  "openx.net", "smartadserver.com", "adform.net", "criteo.com", "media.net", "yieldmo.com",
+  "sharethrough.com", "teads.tv", "moatads.com", "scorecardresearch.com", "quantserve.com",
+  "taboola.com", "outbrain.com", "revcontent.com", "mgid.com", "zedo.com",
+  "propellerads.com", "propellerclick.com", "popads.net", "poper.ads", "popmyads.com",
+  "exoclick.com", "juicyads.com", "trafficjunky.net", "adsterra.com", "hilltopads.net",
+  "clickadu.com", "adcash.com", "bidvertiser.com", "adroll.com", "chartboost.com",
+  "applovin.com", "vungle.com", "ironsrc.com", "unityads.unity3d.com", "ads.yahoo.com",
+  "advertising.com", "adtech.de", "serving-sys.com", "contextweb.com", "casalemedia.com",
+  "bluekai.com", "adsymptotic.com", "adk2.com", "adsafeprotected.com", "ad-score.com",
+];
+
+// one combined pattern for "this src points at a known ad host", built once at startup
+const AD_HOST_ALT = AD_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|");
+const AD_HOST_MATCH = "(?:https?:)?//(?:[a-z0-9-]+\\.)*(?:" + AD_HOST_ALT + ")(?=[/\"'?#)\\s<>]|$)";
+const AD_SCRIPT_RE = new RegExp("<script\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*>\\s*<\\/script\\s*>", "gi");
+const AD_IFRAME_RE = new RegExp("<iframe\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*>\\s*<\\/iframe\\s*>", "gi");
+const AD_IMG_RE = new RegExp("<img\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*\\/?>", "gi");
+
+// strip known ad-network <script>/<iframe>/<img> embeds and block pop-up/pop-under windows
+function stripAds(text) {
+  text = text.replace(AD_SCRIPT_RE, "");
+  text = text.replace(AD_IFRAME_RE, "");
+  text = text.replace(AD_IMG_RE, "");
+  const guard = "<script>(function(){try{window.open=function(){return null;};}catch(e){}})();</script>";
+  if (/<head[^>]*>/i.test(text)) text = text.replace(/<head[^>]*>/i, (m) => m + guard);
+  else if (/<html[^>]*>/i.test(text)) text = text.replace(/<html[^>]*>/i, (m) => m + guard);
+  else text = guard + text;
+  return text;
+}
+
+
+async function allowedHosts(env, request) {
+  const site = await loadSite(env, request);
+  const set = new Set(site.proxyHosts || []);
+  for (const it of site.items || []) {
+    try { if (it.url && it.proxy) set.add(new URL(it.url).hostname.toLowerCase()); } catch {}
   }
+  for (const h of [...set]) if (NEVER.test(h) || !HOST_OK.test(h)) set.delete(h);
+  return set;
+}
 
-  function login(note) {
-    const p = h("input", { type: "password", placeholder: "Password", autocomplete: "current-password" });
-    const msg = h("p", { class: "msg err" }, note || "");
-    const go = async () => {
-      pw = p.value;
-      msg.textContent = "";
-      try {
-        const r = await call("/api/login", { method: "POST" });
-        try { sessionStorage.setItem(KEY, pw); } catch {}
-        touch();
-        data = JSON.parse(JSON.stringify(window.getSite()));
-        if (!r.kv) alert("Heads up: the KV storage isn't connected yet, so you can look around but saving won't work. See the setup steps.");
-        show();
-      } catch (e) { msg.textContent = e.message; }
-    };
-    p.addEventListener("keydown", (e) => e.key === "Enter" && go());
-    mount(h("h1", {}, "Editor"), h("div", { style: "max-width:340px;margin:30px auto" }, h("label", {}, "Password"), p, h("div", { style: "height:14px" }), h("button", { class: "b", onclick: go }, "Log in"), msg));
-    p.focus();
+async function proxy(request, env, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  const m = url.pathname.match(/^\/px\/([^/]+)(\/.*)?$/);
+  if (!m) return new Response("Not found", { status: 404 });
+  const host = m[1].toLowerCase();
+  const hosts = await allowedHosts(env, request);
+  if (!hosts.has(host)) return new Response("That host isn't set up for the proxy.", { status: 403 });
+
+  const target = "https://" + host + (m[2] || "/") + url.search;
+  const hdr = new Headers();
+  for (const k of ["range", "accept", "accept-language", "if-none-match", "if-modified-since"]) {
+    const v = request.headers.get(k); if (v) hdr.set(k, v);
   }
+  hdr.set("user-agent", request.headers.get("user-agent") || "Mozilla/5.0");
+  let up;
+  try { up = await fetch(target, { method: request.method, headers: hdr, redirect: "manual" }); }
+  catch (e) { return new Response("Couldn't reach " + host, { status: 502 }); }
 
-  const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-  const mark = () => { dirty = true; };
+  const out = new Headers();
+  for (const k of ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified", "cache-control", "content-disposition"]) {
+    const v = up.headers.get(k); if (v) out.set(k, v);
+  }
+  out.set("access-control-allow-origin", "*");
+  out.set("cross-origin-resource-policy", "cross-origin");
+  out.set("x-content-type-options", "nosniff");
 
-  async function save(msg) {
-    msg.className = "msg"; msg.textContent = "Saving…";
+  if (up.status >= 300 && up.status < 400 && up.headers.get("location")) {
     try {
-      const r = await call("/api/site", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
-      dirty = false;
-      window.setSite(JSON.parse(JSON.stringify(data)));
-      msg.className = "msg good"; msg.textContent = "Saved (" + r.items + " items). Live now.";
-    } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+      const to = new URL(up.headers.get("location"), target);
+      const th = to.hostname.toLowerCase();
+      if (!hosts.has(th)) return new Response("Redirected to a host that isn't set up for the proxy: " + th, { status: 502 });
+      out.set("location", "/px/" + th + to.pathname + to.search);
+      return new Response(null, { status: up.status, headers: out });
+    } catch { return new Response("Bad redirect", { status: 502 }); }
   }
 
-  async function uploadFile(file) {
-    let blob = file, type = file.type;
-    if (type !== "image/gif" && /^image\//.test(type)) {
-      const bmp = await createImageBitmap(file);
-      if (bmp.width > 1600 || file.size > 1.5 * 1024 * 1024) {
-        const k = Math.min(1, 1600 / bmp.width);
-        const c = document.createElement("canvas");
-        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-        blob = await new Promise((res) => c.toBlob(res, "image/webp", 0.85));
-        type = "image/webp";
-      }
+  const ctype = (up.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const isHtml = ctype === "text/html" || ctype === "application/xhtml+xml";
+  if (isHtml) out.set("content-security-policy", SANDBOX);
+  if (!TEXTY.test(ctype) || request.method === "HEAD") {
+    return new Response(request.method === "HEAD" ? null : up.body, { status: up.status, headers: out });
+  }
+  let text = await up.text();
+  if (isHtml) text = stripAds(text);
+  text = rewrite(text, hosts, host, isHtml, ctype);
+  out.delete("content-length"); out.delete("etag"); out.delete("content-range");
+  return new Response(text, { status: up.status, headers: out });
+}
+
+// point links that go to proxied hosts (or to the page's own host root) back through /px/
+function rewrite(text, hosts, host, isHtml, ctype) {
+  for (const h of hosts) {
+    const esc = h.replace(/\./g, "\\.");
+    text = text.replace(new RegExp("(?:https?:)?(\\\\?/)\\\\?/" + esc + "(?=[/\\\\\"'?#)\\s<>]|$)", "gi"), (_m, sl) => "/px/".replace(/\//g, sl) + h);
+  }
+  const pre = "/px/" + host;
+  if (isHtml) {
+    text = text.replace(/(\s(?:src|href|action|data-src|poster)\s*=\s*["'])\/(?!\/|px\/)/gi, "$1" + pre + "/");
+    text = text.replace(/(<meta[^>]+content\s*=\s*["']\d+;\s*url=)\/(?!\/|px\/)/gi, "$1" + pre + "/");
+  }
+  if (isHtml || ctype === "text/css") {
+    text = text.replace(/url\(\s*(["']?)\/(?!\/|px\/)/gi, "url($1" + pre + "/");
+  }
+  return text;
+}
+
+const json = (data, status = 200, extra = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...extra },
+  });
+
+async function sha(s) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+}
+async function authed(request, env) {
+  if (!env.ADMIN_PASSWORD) return false;
+  const given = request.headers.get("x-admin-password") || "";
+  const [a, b] = await Promise.all([sha(given), sha(env.ADMIN_PASSWORD)]);
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+
+const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+
+function clean(body) {
+  if (!body || typeof body !== "object") throw new Error("Bad data");
+  const out = { genres: [], items: [], updates: [], credits: [] };
+  out.genres = (Array.isArray(body.genres) ? body.genres : []).slice(0, 100).map((g) => str(g, 60)).filter(Boolean);
+  const seen = new Set();
+  for (const it of (Array.isArray(body.items) ? body.items : []).slice(0, 3000)) {
+    const type = TYPES.includes(it.type) ? it.type : "game";
+    const slug = str(it.slug, 120).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!slug || seen.has(type + "/" + slug)) continue;
+    seen.add(type + "/" + slug);
+    const url = str(it.url, 2000).trim();
+    const img = str(it.img, 2000).trim();
+    if (url && !SAFE_URL.test(url)) throw new Error(`"${slug}": game URL must start with http(s)://`);
+    if (img && !SAFE_IMG.test(img)) throw new Error(`"${slug}": bad picture URL`);
+    out.items.push({
+      id: str(it.id, 80) || `${type[0]}-${slug}`,
+      type, slug,
+      title: str(it.title, 200) || slug,
+      url, img, html: it.html === true, proxy: it.proxy === true,
+      episodes: (Array.isArray(it.episodes) ? it.episodes : []).slice(0, 600).map((e) => {
+        const u = str(e && e.url, 2000).trim();
+        if (u && !SAFE_URL.test(u)) throw new Error(`"${slug}": episode link must start with http(s)://`);
+        return { season: str(e && e.season, 60), title: str(e && e.title, 160), url: u };
+      }).filter((e) => e.url),
+      genres: (Array.isArray(it.genres) ? it.genres : []).slice(0, 20).map((g) => str(g, 60)).filter((g) => out.genres.includes(g)),
+    });
+  }
+  out.updates = (Array.isArray(body.updates) ? body.updates : []).slice(0, 500).map((u) => ({ date: str(u.date, 80), text: str(u.text, 5000) }));
+  out.credits = (Array.isArray(body.credits) ? body.credits : []).slice(0, 100).map((c) => ({
+    name: str(c.name, 100),
+    youtube: /^[\w-]{6,20}$/.test(c.youtube || "") ? c.youtube : "",
+  }));
+  out.proxyHosts = (Array.isArray(body.proxyHosts) ? body.proxyHosts : []).slice(0, 100)
+    .map((x) => str(x, 200).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[\/:?#].*$/, ""))
+    .filter((x) => HOST_OK.test(x));
+  for (const k of ["discord", "addGameForm", "addMovieForm"]) {
+    const v = str(body[k], 500).trim();
+    if (v && !SAFE_URL.test(v)) throw new Error(`${k} must be an http(s) link`);
+    out[k] = v;
+  }
+  return out;
+}
+
+async function loadSite(env, request) {
+  if (env.SITE) {
+    const v = await env.SITE.get("site", "json");
+    if (v) return v;
+  }
+  const r = await env.ASSETS.fetch(new URL("/seed.json", request.url));
+  return r.json();
+}
+
+async function api(request, env, url) {
+  const path = url.pathname;
+  const method = request.method;
+
+  if (path === "/api/site" && method === "GET") {
+    return json(await loadSite(env, request));
+  }
+  if (path === "/api/login" && method === "POST") {
+    if (!env.ADMIN_PASSWORD) return json({ error: "ADMIN_PASSWORD is not set on the server yet." }, 503);
+    if (await authed(request, env)) return json({ ok: true, kv: !!env.SITE });
+    await new Promise((r) => setTimeout(r, 700));
+    return json({ error: "Wrong password" }, 401);
+  }
+  if (path.startsWith("/api/img/") && method === "GET") {
+    if (!env.SITE) return new Response("Not found", { status: 404 });
+    const id = path.slice(9);
+    if (!/^[a-f0-9]{16}$/.test(id)) return new Response("Not found", { status: 404 });
+    const { value, metadata } = await env.SITE.getWithMetadata("img:" + id, "arrayBuffer");
+    if (!value) return new Response("Not found", { status: 404 });
+    return new Response(value, {
+      headers: {
+        "content-type": metadata?.type || "application/octet-stream",
+        "cache-control": "public, max-age=31536000, immutable",
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'",
+      },
+    });
+  }
+
+  if (path.startsWith("/api/game/") && method === "GET") {
+    const key = path.slice(10);
+    if (!env.SITE || !GKEY.test(key)) return new Response("Not found", { status: 404 });
+    const v = await env.SITE.get("game:" + key);
+    if (v === null) return new Response("Not found", { status: 404 });
+    return new Response(stripAds(v), {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-cache",
+        // runs the pasted game in an isolated origin: it can't touch the site or the editor
+        "content-security-policy": "sandbox allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads",
+      },
+    });
+  }
+
+  // everything below needs the password
+  if (!(await authed(request, env))) {
+    await new Promise((r) => setTimeout(r, 700));
+    return json({ error: "Not allowed" }, 401);
+  }
+  if (!env.SITE) return json({ error: "KV namespace 'SITE' is not bound to this project yet." }, 503);
+
+  if (path === "/api/site" && method === "PUT") {
+    const raw = await request.text();
+    if (raw.length > MAX_SITE) return json({ error: "Too much data" }, 413);
+    let data;
+    try { data = clean(JSON.parse(raw)); } catch (e) { return json({ error: e.message }, 400); }
+    await env.SITE.put("site", JSON.stringify(data));
+    return json({ ok: true, items: data.items.length });
+  }
+  if (path.startsWith("/api/game/") && (method === "PUT" || method === "DELETE")) {
+    const key = path.slice(10);
+    if (!GKEY.test(key)) return json({ error: "Bad game id" }, 400);
+    if (method === "DELETE") { await env.SITE.delete("game:" + key); return json({ ok: true }); }
+    const raw = await request.text();
+    if (!raw.trim()) return json({ error: "Empty HTML" }, 400);
+    if (raw.length > MAX_GAME) return json({ error: "That HTML is over 5 MB" }, 413);
+    await env.SITE.put("game:" + key, raw);
+    return json({ ok: true, size: raw.length });
+  }
+  if (path === "/api/img" && method === "POST") {
+    const type = (request.headers.get("content-type") || "").split(";")[0].trim();
+    if (!IMG_TYPES[type]) return json({ error: "Only PNG, JPG, WebP or GIF pictures" }, 400);
+    const buf = await request.arrayBuffer();
+    if (buf.byteLength > MAX_IMG) return json({ error: "Picture is over 4 MB" }, 413);
+    if (!buf.byteLength) return json({ error: "Empty file" }, 400);
+    const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const name = str(decodeURIComponent(request.headers.get("x-filename") || ""), 120);
+    await env.SITE.put("img:" + id, buf, { metadata: { type, name, size: buf.byteLength, at: Date.now() } });
+    return json({ ok: true, id, url: "/api/img/" + id });
+  }
+  if (path === "/api/imgs" && method === "GET") {
+    const out = [];
+    let cursor;
+    do {
+      const l = await env.SITE.list({ prefix: "img:", cursor });
+      for (const k of l.keys) out.push({ id: k.name.slice(4), url: "/api/img/" + k.name.slice(4), ...(k.metadata || {}) });
+      cursor = l.list_complete ? undefined : l.cursor;
+    } while (cursor);
+    return json(out.sort((a, b) => (b.at || 0) - (a.at || 0)));
+  }
+  if (path.startsWith("/api/img/") && method === "DELETE") {
+    const id = path.slice(9);
+    if (!/^[a-f0-9]{16}$/.test(id)) return json({ error: "Bad id" }, 400);
+    await env.SITE.delete("img:" + id);
+    return json({ ok: true });
+  }
+  return json({ error: "Not found" }, 404);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/px/")) {
+      try { return await proxy(request, env, url); }
+      catch (e) { return new Response("Proxy error: " + e.message, { status: 500 }); }
     }
-    return call("/api/img", { method: "POST", headers: { "content-type": type, "x-filename": encodeURIComponent(file.name) }, body: blob });
-  }
-
-  async function pickImage() {
-    // returns chosen image url or null
-    if (!imgs) { try { imgs = await call("/api/imgs"); } catch { imgs = []; } }
-    return new Promise((resolve) => {
-      const done = (v) => { m.remove(); resolve(v); };
-      const grid = h("div", { class: "imgs" });
-      const draw = () => grid.replaceChildren(...imgs.map((i) => h("div", {}, h("img", { src: i.url, onclick: () => done(i.url) }), i.name || i.id)));
-      draw();
-      const file = h("input", { type: "file", accept: "image/*", multiple: "", style: "display:none", onchange: async () => {
-        for (const f of file.files) { try { const r = await uploadFile(f); imgs.unshift({ id: r.id, url: r.url, name: f.name }); } catch (e) { alert(e.message); } }
-        draw();
-      } });
-      const m = h("div", { class: "ad modal" }, h("div", { class: "panel" }, h("h2", { style: "margin:0 0 10px" }, "Pick a picture"),
-        h("div", { class: "row" }, h("button", { class: "b", onclick: () => file.click() }, "Upload new"), file, h("button", { class: "b g", onclick: () => done(null) }, "Cancel")), grid));
-      root.querySelector(".ad").append(m);
-    });
-  }
-
-  function editItem(it, isNew) {
-    const f = { ...it, genres: [...(it.genres || [])] };
-    const err = h("p", { class: "msg err" });
-    const title = h("input", { value: f.title });
-    const sl = h("input", { value: f.slug });
-    const type = h("select", {}, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === f.type ? { selected: "" } : {}) }, v[0])));
-    const url = h("input", { value: f.url, placeholder: "https://… (the game's embed link)" });
-    const px = h("input", { type: "checkbox", style: "width:auto", ...(f.proxy ? { checked: "" } : {}) });
-    const code = h("textarea", { rows: 6, placeholder: f.html ? "(HTML already saved. Paste new code here to replace it.)" : "Or paste the game's full HTML code here (<!DOCTYPE html> …)", style: "font-family:monospace;font-size:12px" });
-    let dropHtml = false;
-    const isCin = ["movie", "show", "anime"].includes(f.type);
-    const epLines = (f.episodes || []).map((e) => (e.season ? e.season + " | " : "") + (e.title || "") + " | " + e.url).join("\n");
-    const eps = h("textarea", { rows: 8, placeholder: "One per line:\nEpisode name | Google Drive link\nSeason 1 | Episode 1 | Google Drive link\n(or just a link per line and I'll number them)", style: "font-family:monospace;font-size:12px" });
-    eps.value = epLines;
-    const img = h("input", { value: f.img, placeholder: "Picture URL (optional)" });
-    const prev = h("div", { class: "th", style: "width:120px;height:75px;background:#222 center/cover;margin-top:8px" });
-    const setPrev = () => { prev.style.backgroundImage = img.value ? `url("${img.value.replace(/"/g, "%22")}")` : "none"; };
-    setPrev(); img.addEventListener("input", setPrev);
-    let slugTouched = !isNew;
-    sl.addEventListener("input", () => { slugTouched = true; });
-    title.addEventListener("input", () => { if (!slugTouched) sl.value = slugify(title.value); });
-    url.addEventListener("change", () => {
-      const m = url.value.match(/src\s*=\s*["']([^"']+)["']/i);
-      if (m) url.value = m[1];
-    });
-    const chks = data.genres.map((g) => { const c = h("input", { type: "checkbox", ...(f.genres.includes(g) ? { checked: "" } : {}) }); return [g, c]; });
-    const close = () => m.remove();
-    const m = h("div", { class: "ad modal" }, h("div", { class: "panel" },
-      h("h2", { style: "margin:0 0 6px" }, isNew ? "Add new" : "Edit"),
-      h("label", {}, "Type"), type,
-      h("label", {}, "Title"), title,
-      h("label", {}, "Link slug (the end of the page address)"), sl,
-      h("label", {}, "Game / embed URL"), url,
-      h("p", { class: "hint" }, "Paste the link that opens the game. You can also paste the whole <iframe> code and I'll pull the link out."),
-      h("label", { style: "display:flex;gap:8px;align-items:center;margin-top:10px" }, px, "Load this through the proxy (turn on when the game's website is blocked)"),
-      h("label", {}, "Episodes / parts (Google Drive links)"), eps,
-      h("p", { class: "hint" }, "For shows, anime or multi-part movies. Paste the Drive share link for each. Leave empty and use the single link above for a normal movie."),
-      h("label", {}, "Game HTML code"), code,
-      h("p", { class: "hint" }, "For games that are a page of HTML code instead of a link. It runs in a sealed box, so it can't touch the site. Saves when you press Done."),
-      f.html ? h("button", { class: "b g", onclick: (e) => { dropHtml = true; code.value = ""; e.target.textContent = "HTML will be removed when you press Done"; } }, "Remove saved HTML") : null,
-      h("label", {}, "Picture"), h("div", { class: "row" }, img, h("button", { class: "b g", onclick: async () => { const u = await pickImage(); if (u) { img.value = u; setPrev(); } } }, "Choose / upload")), prev,
-      data.genres.length ? [h("label", {}, "Genres"), h("div", { class: "chk" }, chks.map(([g, c]) => h("label", {}, c, g)))] : null,
-      err,
-      h("div", { class: "row", style: "margin-top:16px" },
-        h("button", { class: "b", onclick: async () => {
-          const s = slugify(sl.value || title.value);
-          if (!title.value.trim() || !s) { err.textContent = "Needs a title."; return; }
-          if (url.value.trim() && !/^https?:\/\//i.test(url.value.trim())) { err.textContent = "The URL has to start with https://"; return; }
-          if (data.items.some((x) => x !== it && x.type === type.value && x.slug === s)) { err.textContent = "Another entry already uses that slug."; return; }
-          const episodes = [];
-          for (const [n, line] of eps.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).entries()) {
-            const parts = line.split("|").map((x) => x.trim());
-            const link = parts.pop().replace(/^.*?(https?:\/\/\S+).*$/i, "$1");
-            if (!/^https?:\/\//i.test(link)) { err.textContent = "Episode line " + (n + 1) + " needs a link starting with https://"; return; }
-            episodes.push({ season: parts.length > 1 ? parts[0] : "", title: parts.length > 1 ? parts[1] : parts[0] || "Episode " + (n + 1), url: link });
-          }
-          it.episodes = episodes;
-          it.proxy = px.checked;
-          const oldKey = it.type + "-" + it.slug, newKey = type.value + "-" + s;
-          try {
-            const have = code.value.trim();
-            if (have) { await call("/api/game/" + newKey, { method: "PUT", headers: { "content-type": "text/html" }, body: have }); it.html = true; }
-            else if (dropHtml) { await call("/api/game/" + oldKey, { method: "DELETE" }); it.html = false; }
-            else if (it.html && it.slug && oldKey !== newKey) {
-              const r = await fetch("/api/game/" + oldKey); const t = await r.text();
-              await call("/api/game/" + newKey, { method: "PUT", headers: { "content-type": "text/html" }, body: t });
-            }
-          } catch (e) { err.textContent = "Couldn't save the HTML: " + e.message; return; }
-          Object.assign(it, { type: type.value, title: title.value.trim(), slug: s, url: url.value.trim(), img: img.value.trim(), genres: chks.filter(([, c]) => c.checked).map(([g]) => g) });
-          if (!it.id) it.id = type.value[0] + "-" + s;
-          if (isNew) data.items.push(it);
-          mark(); close(); show();
-        } }, "Done"),
-        h("button", { class: "b g", onclick: close }, "Cancel"),
-        isNew ? null : h("button", { class: "b r", onclick: () => { if (confirm("Delete " + it.title + "?")) { data.items.splice(data.items.indexOf(it), 1); mark(); close(); show(); } } }, "Delete"))));
-    root.querySelector(".ad").append(m);
-    title.focus();
-  }
-
-  function itemsTab() {
-    const list = data.items.filter((i) => i.type === typeFilter
-      && i.title.toLowerCase().includes(query.toLowerCase())
-      && (!onlyMissing || !(i.url || i.html || (i.episodes || []).length))
-      && (!linkFilter || hostOf(i.url).toLowerCase().includes(linkFilter.toLowerCase()) || (i.url || "").toLowerCase().includes(linkFilter.toLowerCase()))
-      && (proxyFilter === "all" || (proxyFilter === "proxied" ? !!i.proxy : !i.proxy)))
-      .sort((a, b) => a.title.localeCompare(b.title));
-    const missing = data.items.filter((i) => i.type === typeFilter && !(i.url || i.html || (i.episodes || []).length)).length;
-    const q = h("input", { value: query, placeholder: "Search…", oninput: (e) => { query = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder='Search…']"); n.focus(); n.setSelectionRange(pos, pos); } });
-    const lf = h("input", { value: linkFilter, placeholder: "Filter by link (e.g. truffled, gamesnacks…)", oninput: (e) => { linkFilter = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder^='Filter by link']"); n.focus(); n.setSelectionRange(pos, pos); } });
-    const visKeys = list.map(keyOf);
-    const allVisSelected = visKeys.length > 0 && visKeys.every((k) => selected.has(k));
-    const selCount = visKeys.filter((k) => selected.has(k)).length;
-    const setProxyForSelected = (on) => {
-      const targets = list.filter((i) => selected.has(keyOf(i)) && (on ? i.url : true));
-      if (!targets.length) { alert(selCount ? "None of the selected entries can be proxied (they need a link)." : "Select some entries first (or check \"select all visible\" below)."); return; }
-      if (!confirm("Turn the proxy " + (on ? "ON" : "OFF") + " for " + targets.length + " selected entr" + (targets.length === 1 ? "y" : "ies") + "?")) return;
-      targets.forEach((i) => { i.proxy = on; });
-      mark(); show();
-    };
-    return [
-      h("div", { class: "row" },
-        h("select", { onchange: (e) => { typeFilter = e.target.value; selected = new Set(); show(); } }, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === typeFilter ? { selected: "" } : {}) }, v[0] + " (" + data.items.filter((i) => i.type === k).length + ")"))),
-        q,
-        h("button", { class: "b", onclick: () => editItem({ type: typeFilter, title: "", slug: "", url: "", img: "", genres: [] }, true) }, "+ Add new")),
-      h("div", { class: "row", style: "margin-top:8px" },
-        lf,
-        h("select", { onchange: (e) => { proxyFilter = e.target.value; show(); } },
-          h("option", { value: "all", ...(proxyFilter === "all" ? { selected: "" } : {}) }, "All (proxied + not)"),
-          h("option", { value: "proxied", ...(proxyFilter === "proxied" ? { selected: "" } : {}) }, "Proxied only"),
-          h("option", { value: "notproxied", ...(proxyFilter === "notproxied" ? { selected: "" } : {}) }, "Not proxied only"))),
-      h("div", { class: "row", style: "margin:8px 0" },
-        h("button", { class: "b g", onclick: () => setProxyForSelected(true) }, "Proxy ON for selected" + (selCount ? " (" + selCount + ")" : "")),
-        h("button", { class: "b g", onclick: () => setProxyForSelected(false) }, "Proxy OFF for selected" + (selCount ? " (" + selCount + ")" : ""))),
-      h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(onlyMissing ? { checked: "" } : {}), onchange: (e) => { onlyMissing = e.target.checked; show(); } }), "Only show ones with no link yet (" + missing + ")"),
-      h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(allVisSelected ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) visKeys.forEach((k) => selected.add(k)); else visKeys.forEach((k) => selected.delete(k)); show(); } }), "Select all shown below (" + list.length + ")"),
-      h("div", { style: "margin-top:10px" }, list.map((i) => {
-        const k = keyOf(i);
-        const host = hostOf(i.url);
-        return h("div", { class: "item" },
-          h("input", { type: "checkbox", style: "width:auto;flex:none", ...(selected.has(k) ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) selected.add(k); else selected.delete(k); show(); } }),
-          h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
-          h("div", { class: "nm" }, i.title, host ? h("span", { style: "display:block;color:#888;font-size:11px" }, host) : null),
-          (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, (i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") + (i.proxy ? " · proxy" : "")) : h("span", { class: "no" }, "no link"),
-          h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit"));
-      })),
-      list.length ? null : h("p", { class: "empty" }, "Nothing here."),
-    ];
-  }
-
-  function bulkTab() {
-    const t = h("select", {}, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === "game" ? { selected: "" } : {}) }, v[0])));
-    const ta = h("textarea", { style: "min-height:220px", placeholder: "Slope 2 | https://example.com/slope2/\nCookie Clicker | https://example.com/cookie/\nBrand New Game | https://example.com/new/" });
-    const out = h("p", { class: "msg" });
-    return [h("p", {}, "Paste one per line as ", h("b", {}, "Title | link"), ". Titles that already exist get their link updated; new titles get added. Press the Save button at the top afterwards."),
-      h("label", {}, "Type"), t, h("label", {}, "List"), ta,
-      h("div", { style: "margin-top:12px" }, h("button", { class: "b", onclick: () => {
-        let upd = 0, add = 0, bad = [];
-        for (const line of ta.value.split("\n")) {
-          if (!line.trim()) continue;
-          const i = line.lastIndexOf("|");
-          if (i < 0) { bad.push(line); continue; }
-          const title = line.slice(0, i).trim(), u = line.slice(i + 1).trim();
-          if (!title || !/^https?:\/\//i.test(u)) { bad.push(line); continue; }
-          const s = slugify(title);
-          const ex = data.items.find((x) => x.type === t.value && (x.slug === s || x.title.toLowerCase() === title.toLowerCase()));
-          if (ex) { ex.url = u; upd++; }
-          else { data.items.push({ id: t.value[0] + "-" + s, type: t.value, slug: s, title, url: u, img: "", genres: [] }); add++; }
-        }
-        if (upd || add) mark();
-        out.className = bad.length ? "msg err" : "msg good";
-        out.textContent = `${upd} updated, ${add} added.` + (bad.length ? ` ${bad.length} line(s) skipped (need "Title | https://link"): ${bad.slice(0, 3).join(" / ")}` : "");
-        if (upd || add) { ta.value = bad.join("\n"); }
-      } }, "Apply"), out)];
-  }
-
-  function genresTab() {
-    const wrap = h("div", {});
-    const draw = () => {
-      wrap.replaceChildren(...data.genres.map((g, i) => h("div", { class: "row", style: "margin-bottom:8px" },
-        h("input", { value: g, onchange: (e) => { const nv = e.target.value.trim(); if (!nv) return; data.items.forEach((x) => { x.genres = x.genres.map((y) => (y === g ? nv : y)); }); data.genres[i] = nv; mark(); draw(); } }),
-        h("button", { class: "b r", onclick: () => { if (confirm("Delete genre " + g + "?")) { data.genres.splice(i, 1); data.items.forEach((x) => { x.genres = x.genres.filter((y) => y !== g); }); mark(); draw(); } } }, "Delete"))));
-    };
-    draw();
-    const n = h("input", { placeholder: "New genre name" });
-    return [h("p", {}, "Tick which games belong to a genre from each game's Edit window."), wrap, h("div", { class: "row" }, n, h("button", { class: "b", onclick: () => { const v = n.value.trim(); if (v && !data.genres.includes(v)) { data.genres.push(v); mark(); n.value = ""; draw(); } } }, "Add genre"))];
-  }
-
-  function updatesTab() {
-    const wrap = h("div", {});
-    const draw = () => {
-      wrap.replaceChildren(...data.updates.map((u, i) => h("div", { style: "border:1px solid #333;padding:12px;margin-bottom:12px" },
-        h("div", { class: "row" }, h("input", { value: u.date, placeholder: "Date", oninput: (e) => { u.date = e.target.value; mark(); } }),
-          h("button", { class: "b g", onclick: () => { if (i > 0) { [data.updates[i - 1], data.updates[i]] = [data.updates[i], data.updates[i - 1]]; mark(); draw(); } } }, "Up"),
-          h("button", { class: "b r", onclick: () => { if (confirm("Delete this update?")) { data.updates.splice(i, 1); mark(); draw(); } } }, "Delete")),
-        h("textarea", { oninput: (e) => { u.text = e.target.value; mark(); } }, u.text))));
-    };
-    draw();
-    return [h("button", { class: "b", onclick: () => { const d = new Date(); data.updates.unshift({ date: d.toLocaleString("en-US", { month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }), text: "" }); mark(); draw(); } }, "+ New update"), h("div", { style: "height:14px" }), wrap,
-      h("label", {}, "Discord link"), h("input", { value: data.discord || "", oninput: (e) => { data.discord = e.target.value.trim(); mark(); } })];
-  }
-
-  function creditsTab() {
-    const wrap = h("div", {});
-    const draw = () => {
-      wrap.replaceChildren(...data.credits.map((c, i) => h("div", { class: "row", style: "margin-bottom:8px" },
-        h("input", { value: c.name, placeholder: "@name", oninput: (e) => { c.name = e.target.value; mark(); } }),
-        h("input", { value: c.youtube, placeholder: "YouTube video ID or link", onchange: (e) => { const m = e.target.value.match(/(?:v=|embed\/|youtu\.be\/)([\w-]{6,20})/); c.youtube = m ? m[1] : e.target.value.trim(); e.target.value = c.youtube; mark(); } }),
-        h("button", { class: "b r", onclick: () => { data.credits.splice(i, 1); mark(); draw(); } }, "Delete"))));
-    };
-    draw();
-    return [wrap, h("button", { class: "b", onclick: () => { data.credits.push({ name: "", youtube: "" }); mark(); draw(); } }, "+ Add credit"),
-      h("h2", {}, "Proxy"),
-      h("label", {}, "Extra hosts the proxy may reach (one per line, like cdn.example.com). Games you switch to the proxy are added automatically. Use this for sites a game loads its files from."),
-      h("textarea", { rows: 5, style: "font-family:monospace;font-size:12px", oninput: (e) => { data.proxyHosts = e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean); mark(); } }, (data.proxyHosts || []).join("\n")),
-      h("h2", {}, "Form links"),
-      h("label", {}, "Suggest a game / report a bug form"), h("input", { value: data.addGameForm || "", oninput: (e) => { data.addGameForm = e.target.value.trim(); mark(); } }),
-      h("label", {}, "Add a movie form"), h("input", { value: data.addMovieForm || "", oninput: (e) => { data.addMovieForm = e.target.value.trim(); mark(); } })];
-  }
-
-  function picturesTab() {
-    const grid = h("div", { class: "imgs" });
-    const draw = () => grid.replaceChildren(...(imgs || []).map((i) => h("div", {}, h("img", { src: i.url, title: "Click to copy link", onclick: () => navigator.clipboard?.writeText(location.origin + i.url) }), h("div", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, i.name || i.id),
-      h("button", { class: "b r", style: "margin-top:6px;padding:4px 10px", onclick: async () => { if (!confirm("Delete this picture? Anything using it will lose its image.")) return; try { await call("/api/img/" + i.id, { method: "DELETE" }); imgs = imgs.filter((x) => x !== i); draw(); } catch (e) { alert(e.message); } } }, "Delete"))));
-    const file = h("input", { type: "file", accept: "image/*", multiple: "", style: "display:none", onchange: async () => {
-      msg.className = "msg"; msg.textContent = "Uploading…";
-      try { for (const f of file.files) { const r = await uploadFile(f); imgs.unshift({ id: r.id, url: r.url, name: f.name }); } msg.className = "msg good"; msg.textContent = "Uploaded."; } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
-      draw();
-    } });
-    const msg = h("p", { class: "msg" });
-    if (!imgs) call("/api/imgs").then((r) => { imgs = r; draw(); }).catch((e) => { msg.className = "msg err"; msg.textContent = e.message; imgs = []; });
-    else draw();
-    return [h("p", {}, "Upload pictures here, then pick them when you edit a game. Big pictures are shrunk automatically. Click a picture to copy its link."),
-      h("button", { class: "b", onclick: () => file.click() }, "Upload pictures"), file, msg, grid];
-  }
-
-  function show() {
-    const msg = h("span", { class: "msg" }, dirty ? "Unsaved changes" : "");
-    const tabs = { items: ["Games & more", itemsTab], bulk: ["Bulk add links", bulkTab], genres: ["Genres", genresTab], updates: ["Updates", updatesTab], credits: ["Credits & links", creditsTab], pics: ["Pictures", picturesTab] };
-    mount(
-      h("h1", {}, "Editor"),
-      h("div", { class: "save" }, msg, h("button", { class: "b", onclick: () => save(msg) }, "Save"), h("button", { class: "b g", onclick: () => { try { sessionStorage.removeItem(KEY); } catch {} pw = ""; login(); } }, "Log out"), h("a", { class: "b g", href: "/", style: "text-decoration:none" }, "View site")),
-      h("div", { class: "tabs" }, Object.entries(tabs).map(([k, [label]]) => h("button", { class: k === tab ? "on" : "", onclick: () => { tab = k; show(); } }, label))),
-      tabs[tab][1]());
-  }
-
-  addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-
-  if (pw) {
-    call("/api/login", { method: "POST" }).then(() => { data = JSON.parse(JSON.stringify(window.getSite())); show(); }).catch((e) => login(e.message === "Wrong password" ? "" : e.message));
-  } else login();
+    if (url.pathname.startsWith("/api/")) {
+      try { return await api(request, env, url); }
+      catch (e) { return json({ error: "Server error: " + e.message }, 500); }
+    }
+    let res = await env.ASSETS.fetch(request);
+    // single-page-app fallback: unknown paths without a file extension get the app shell
+    if (res.status === 404 && request.method === "GET" && !/\.[a-z0-9]{2,5}$/i.test(url.pathname)) {
+      res = await env.ASSETS.fetch(new URL("/index.html", request.url));
+    }
+    return res;
+  },
 };

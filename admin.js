@@ -2,12 +2,25 @@
 window.renderAdmin = function (root) {
   const h = window.h;
   const KEY = "adless_admin_pw";
+  const LAST = "adless_admin_last";
+  const IDLE_MS = 15 * 60 * 1000; // auto-forget the password after 15 minutes of no activity
   let pw = "";
-  try { pw = sessionStorage.getItem(KEY) || ""; } catch {}
+  try {
+    const last = +(sessionStorage.getItem(LAST) || 0);
+    if (last && Date.now() - last > IDLE_MS) { sessionStorage.removeItem(KEY); sessionStorage.removeItem(LAST); }
+    else pw = sessionStorage.getItem(KEY) || "";
+  } catch {}
+  const touch = () => { try { sessionStorage.setItem(LAST, String(Date.now())); } catch {} };
+  if (pw) touch();
+  ["click", "keydown", "input"].forEach((ev) => root.addEventListener(ev, () => { if (pw) touch(); }));
   let data = null;      // working copy
   let dirty = false;
   let tab = "items";
   let typeFilter = "game", query = "", onlyMissing = false;
+  let linkFilter = "", proxyFilter = "all";
+  let selected = new Set();
+  const keyOf = (i) => i.type + "|" + i.slug;
+  const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
   let imgs = null;
 
   const style = h("style", {}, `
@@ -57,6 +70,7 @@ window.renderAdmin = function (root) {
       try {
         const r = await call("/api/login", { method: "POST" });
         try { sessionStorage.setItem(KEY, pw); } catch {}
+        touch();
         data = JSON.parse(JSON.stringify(window.getSite()));
         if (!r.kv) alert("Heads up: the KV storage isn't connected yet, so you can look around but saving won't work. See the setup steps.");
         show();
@@ -194,24 +208,51 @@ window.renderAdmin = function (root) {
   }
 
   function itemsTab() {
-    const list = data.items.filter((i) => i.type === typeFilter && i.title.toLowerCase().includes(query.toLowerCase()) && (!onlyMissing || !(i.url || i.html || (i.episodes || []).length)))
+    const list = data.items.filter((i) => i.type === typeFilter
+      && i.title.toLowerCase().includes(query.toLowerCase())
+      && (!onlyMissing || !(i.url || i.html || (i.episodes || []).length))
+      && (!linkFilter || hostOf(i.url).toLowerCase().includes(linkFilter.toLowerCase()) || (i.url || "").toLowerCase().includes(linkFilter.toLowerCase()))
+      && (proxyFilter === "all" || (proxyFilter === "proxied" ? !!i.proxy : !i.proxy)))
       .sort((a, b) => a.title.localeCompare(b.title));
     const missing = data.items.filter((i) => i.type === typeFilter && !(i.url || i.html || (i.episodes || []).length)).length;
     const q = h("input", { value: query, placeholder: "Search…", oninput: (e) => { query = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder='Search…']"); n.focus(); n.setSelectionRange(pos, pos); } });
+    const lf = h("input", { value: linkFilter, placeholder: "Filter by link (e.g. truffled, gamesnacks…)", oninput: (e) => { linkFilter = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder^='Filter by link']"); n.focus(); n.setSelectionRange(pos, pos); } });
+    const visKeys = list.map(keyOf);
+    const allVisSelected = visKeys.length > 0 && visKeys.every((k) => selected.has(k));
+    const selCount = visKeys.filter((k) => selected.has(k)).length;
+    const setProxyForSelected = (on) => {
+      const targets = list.filter((i) => selected.has(keyOf(i)) && (on ? i.url : true));
+      if (!targets.length) { alert(selCount ? "None of the selected entries can be proxied (they need a link)." : "Select some entries first (or check \"select all visible\" below)."); return; }
+      if (!confirm("Turn the proxy " + (on ? "ON" : "OFF") + " for " + targets.length + " selected entr" + (targets.length === 1 ? "y" : "ies") + "?")) return;
+      targets.forEach((i) => { i.proxy = on; });
+      mark(); show();
+    };
     return [
       h("div", { class: "row" },
-        h("select", { onchange: (e) => { typeFilter = e.target.value; show(); } }, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === typeFilter ? { selected: "" } : {}) }, v[0] + " (" + data.items.filter((i) => i.type === k).length + ")"))),
+        h("select", { onchange: (e) => { typeFilter = e.target.value; selected = new Set(); show(); } }, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === typeFilter ? { selected: "" } : {}) }, v[0] + " (" + data.items.filter((i) => i.type === k).length + ")"))),
         q,
         h("button", { class: "b", onclick: () => editItem({ type: typeFilter, title: "", slug: "", url: "", img: "", genres: [] }, true) }, "+ Add new")),
+      h("div", { class: "row", style: "margin-top:8px" },
+        lf,
+        h("select", { onchange: (e) => { proxyFilter = e.target.value; show(); } },
+          h("option", { value: "all", ...(proxyFilter === "all" ? { selected: "" } : {}) }, "All (proxied + not)"),
+          h("option", { value: "proxied", ...(proxyFilter === "proxied" ? { selected: "" } : {}) }, "Proxied only"),
+          h("option", { value: "notproxied", ...(proxyFilter === "notproxied" ? { selected: "" } : {}) }, "Not proxied only"))),
       h("div", { class: "row", style: "margin:8px 0" },
-        h("button", { class: "b g", onclick: () => { const n = list.filter((i) => i.url && !i.proxy).length; if (!n) { alert("Nothing to change."); return; } if (!confirm("Turn the proxy ON for " + n + " listed entries that have a link?")) return; list.forEach((i) => { if (i.url) i.proxy = true; }); mark(); show(); } }, "Proxy ON for all listed"),
-        h("button", { class: "b g", onclick: () => { if (!confirm("Turn the proxy OFF for all listed entries?")) return; list.forEach((i) => { i.proxy = false; }); mark(); show(); } }, "Proxy OFF for all listed")),
+        h("button", { class: "b g", onclick: () => setProxyForSelected(true) }, "Proxy ON for selected" + (selCount ? " (" + selCount + ")" : "")),
+        h("button", { class: "b g", onclick: () => setProxyForSelected(false) }, "Proxy OFF for selected" + (selCount ? " (" + selCount + ")" : ""))),
       h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(onlyMissing ? { checked: "" } : {}), onchange: (e) => { onlyMissing = e.target.checked; show(); } }), "Only show ones with no link yet (" + missing + ")"),
-      h("div", { style: "margin-top:10px" }, list.map((i) => h("div", { class: "item" },
-        h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
-        h("div", { class: "nm" }, i.title),
-        (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, (i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") + (i.proxy ? " · proxy" : "")) : h("span", { class: "no" }, "no link"),
-        h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit")))),
+      h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(allVisSelected ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) visKeys.forEach((k) => selected.add(k)); else visKeys.forEach((k) => selected.delete(k)); show(); } }), "Select all shown below (" + list.length + ")"),
+      h("div", { style: "margin-top:10px" }, list.map((i) => {
+        const k = keyOf(i);
+        const host = hostOf(i.url);
+        return h("div", { class: "item" },
+          h("input", { type: "checkbox", style: "width:auto;flex:none", ...(selected.has(k) ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) selected.add(k); else selected.delete(k); show(); } }),
+          h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
+          h("div", { class: "nm" }, i.title, host ? h("span", { style: "display:block;color:#888;font-size:11px" }, host) : null),
+          (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, (i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") + (i.proxy ? " · proxy" : "")) : h("span", { class: "no" }, "no link"),
+          h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit"));
+      })),
       list.length ? null : h("p", { class: "empty" }, "Nothing here."),
     ];
   }

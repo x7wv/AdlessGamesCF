@@ -17,7 +17,7 @@ const TYPES = ["game", "app", "movie", "show", "anime"];
 const HOST_OK = /^(?=.{3,200}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}$/;
 const NEVER = /(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com)$/;
 const TEXTY = /^(text\/(html|css|javascript|plain|xml)|application\/(javascript|x-javascript|json|xml)|image\/svg\+xml)/i;
-const SANDBOX = "sandbox allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
+const SANDBOX = "sandbox allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
 
 async function allowedHosts(env, request) {
   const site = await loadSite(env, request);

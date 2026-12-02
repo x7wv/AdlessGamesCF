@@ -54,7 +54,8 @@ function player(it) {
   if (!direct) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
   const proxiable = !it.html && canProxy(direct);
   const cur = () => (proxiable && it.proxy ? viaProxy(direct) : direct);
-  const f = h("iframe", { src: cur(), ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : {}), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
+  const proxySandbox = "allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
+  const f = h("iframe", { src: cur(), ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : (proxiable && it.proxy ? { sandbox: proxySandbox } : {})), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
   return h("div", { class: "player" }, f,
     h("div", { class: "bar" },
       h("button", { class: "btn", onclick: () => (f.requestFullscreen || f.webkitRequestFullscreen || (() => {})).call(f) }, "Fullscreen"),

@@ -102,7 +102,27 @@ function player(it) {
   }
   const proxySandbox = "allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
   const f = h("iframe", { src: cur(), ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : (proxiable && it.proxy ? { sandbox: proxySandbox } : {})), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
-  return h("div", { class: "player" }, f,
+  // give the game the keyboard. an iframe often doesn't take focus on its own, so Space or the
+  // arrow keys scroll the page instead of reaching the game.
+  const focusGame = () => { try { f.focus(); f.contentWindow && f.contentWindow.focus(); } catch {} };
+  f.addEventListener("load", () => { focusGame(); setTimeout(focusGame, 400); });
+  const GAME_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+  const forward = (e) => {
+    if (!document.contains(f)) { document.removeEventListener("keydown", forward, true); document.removeEventListener("keyup", forward, true); return; }
+    const t = e.target;
+    if (t && t !== document.body && t !== document.documentElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName || "")) return;
+    if (e.isTrusted === false) return;
+    if (GAME_KEYS.has(e.key)) e.preventDefault();      // don't scroll the page while playing
+    try {                                              // same-origin games only; others throw and are skipped
+      const w = f.contentWindow, d = f.contentDocument;
+      if (!w || !d || d.hasFocus()) return;            // the game already has the key
+      const ne = new KeyboardEvent(e.type, { key: e.key, code: e.code, keyCode: e.keyCode, which: e.which, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, repeat: e.repeat, bubbles: true, cancelable: true });
+      (d.activeElement || d.body || d).dispatchEvent(ne);
+    } catch {}
+  };
+  document.addEventListener("keydown", forward, true);
+  document.addEventListener("keyup", forward, true);
+  return h("div", { class: "player", onpointerdown: focusGame }, f,
     h("div", { class: "bar" },
       h("button", { class: "btn", onclick: () => (f.requestFullscreen || f.webkitRequestFullscreen || (() => {})).call(f) }, "Fullscreen"),
       h("button", { class: "btn", onclick: () => {

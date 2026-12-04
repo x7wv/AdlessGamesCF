@@ -18,9 +18,27 @@ window.renderAdmin = function (root) {
   let tab = "items";
   let typeFilter = "game", query = "", onlyMissing = false;
   let linkFilter = "", proxyFilter = "all";
+  let showDupes = false;
   let selected = new Set();
   const keyOf = (i) => i.type + "|" + i.slug;
   const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
+  const normTitle = (t) => (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  // items that share a normalized title or an identical link with at least one other item
+  // (across every type, not just the one you're currently filtered to) — Map item -> reasons[]
+  function findDupes() {
+    const byTitle = new Map(), byUrl = new Map();
+    const push = (map, key, it) => { if (!map.has(key)) map.set(key, []); map.get(key).push(it); };
+    for (const it of data.items) {
+      const nt = normTitle(it.title);
+      if (nt) push(byTitle, nt, it);
+      const u = (it.url || "").trim().toLowerCase().replace(/\/+$/, "");
+      if (u) push(byUrl, u, it);
+    }
+    const flagged = new Map();
+    for (const arr of byTitle.values()) if (arr.length > 1) for (const it of arr) flagged.set(it, [...(flagged.get(it) || []), "title"]);
+    for (const arr of byUrl.values()) if (arr.length > 1) for (const it of arr) flagged.set(it, [...(flagged.get(it) || []), "link"]);
+    return flagged;
+  }
   let imgs = null;
 
   const style = h("style", {}, `
@@ -208,11 +226,14 @@ window.renderAdmin = function (root) {
   }
 
   function itemsTab() {
-    const list = data.items.filter((i) => i.type === typeFilter
-      && i.title.toLowerCase().includes(query.toLowerCase())
-      && (!onlyMissing || !(i.url || i.html || (i.episodes || []).length))
-      && (!linkFilter || hostOf(i.url).toLowerCase().includes(linkFilter.toLowerCase()) || (i.url || "").toLowerCase().includes(linkFilter.toLowerCase()))
-      && (proxyFilter === "all" || (proxyFilter === "proxied" ? !!i.proxy : !i.proxy)))
+    const dupes = showDupes ? findDupes() : null;
+    const list = (showDupes
+      ? [...dupes.keys()].filter((i) => i.title.toLowerCase().includes(query.toLowerCase()))
+      : data.items.filter((i) => i.type === typeFilter
+        && i.title.toLowerCase().includes(query.toLowerCase())
+        && (!onlyMissing || !(i.url || i.html || (i.episodes || []).length))
+        && (!linkFilter || hostOf(i.url).toLowerCase().includes(linkFilter.toLowerCase()) || (i.url || "").toLowerCase().includes(linkFilter.toLowerCase()))
+        && (proxyFilter === "all" || (proxyFilter === "proxied" ? !!i.proxy : !i.proxy))))
       .sort((a, b) => a.title.localeCompare(b.title));
     const missing = data.items.filter((i) => i.type === typeFilter && !(i.url || i.html || (i.episodes || []).length)).length;
     const q = h("input", { value: query, placeholder: "Search…", oninput: (e) => { query = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder='Search…']"); n.focus(); n.setSelectionRange(pos, pos); } });
@@ -229,27 +250,32 @@ window.renderAdmin = function (root) {
     };
     return [
       h("div", { class: "row" },
-        h("select", { onchange: (e) => { typeFilter = e.target.value; selected = new Set(); show(); } }, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === typeFilter ? { selected: "" } : {}) }, v[0] + " (" + data.items.filter((i) => i.type === k).length + ")"))),
+        showDupes ? null : h("select", { onchange: (e) => { typeFilter = e.target.value; selected = new Set(); show(); } }, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === typeFilter ? { selected: "" } : {}) }, v[0] + " (" + data.items.filter((i) => i.type === k).length + ")"))),
         q,
-        h("button", { class: "b", onclick: () => editItem({ type: typeFilter, title: "", slug: "", url: "", img: "", genres: [] }, true) }, "+ Add new")),
+        showDupes ? null : h("button", { class: "b", onclick: () => editItem({ type: typeFilter, title: "", slug: "", url: "", img: "", genres: [] }, true) }, "+ Add new")),
       h("div", { class: "row", style: "margin-top:8px" },
-        lf,
-        h("select", { onchange: (e) => { proxyFilter = e.target.value; show(); } },
+        h("button", { class: "b g", onclick: () => { showDupes = !showDupes; selected = new Set(); show(); } },
+          showDupes ? "← Back to normal list" : "Find possible duplicates"),
+        showDupes ? null : lf,
+        showDupes ? null : h("select", { onchange: (e) => { proxyFilter = e.target.value; show(); } },
           h("option", { value: "all", ...(proxyFilter === "all" ? { selected: "" } : {}) }, "All (proxied + not)"),
           h("option", { value: "proxied", ...(proxyFilter === "proxied" ? { selected: "" } : {}) }, "Proxied only"),
           h("option", { value: "notproxied", ...(proxyFilter === "notproxied" ? { selected: "" } : {}) }, "Not proxied only"))),
-      h("div", { class: "row", style: "margin:8px 0" },
+      showDupes ? h("p", { class: "hint" }, "Entries that share a normalized title or an identical link with at least one other entry, across every type (" + list.length + " flagged). Matched on title spelling and exact link, so close-but-different titles won't show up here.") : null,
+      showDupes ? null : h("div", { class: "row", style: "margin:8px 0" },
         h("button", { class: "b g", onclick: () => setProxyForSelected(true) }, "Proxy ON for selected" + (selCount ? " (" + selCount + ")" : "")),
         h("button", { class: "b g", onclick: () => setProxyForSelected(false) }, "Proxy OFF for selected" + (selCount ? " (" + selCount + ")" : ""))),
-      h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(onlyMissing ? { checked: "" } : {}), onchange: (e) => { onlyMissing = e.target.checked; show(); } }), "Only show ones with no link yet (" + missing + ")"),
+      showDupes ? null : h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(onlyMissing ? { checked: "" } : {}), onchange: (e) => { onlyMissing = e.target.checked; show(); } }), "Only show ones with no link yet (" + missing + ")"),
       h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(allVisSelected ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) visKeys.forEach((k) => selected.add(k)); else visKeys.forEach((k) => selected.delete(k)); show(); } }), "Select all shown below (" + list.length + ")"),
       h("div", { style: "margin-top:10px" }, list.map((i) => {
         const k = keyOf(i);
         const host = hostOf(i.url);
+        const reasons = showDupes ? dupes.get(i) : null;
         return h("div", { class: "item" },
           h("input", { type: "checkbox", style: "width:auto;flex:none", ...(selected.has(k) ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) selected.add(k); else selected.delete(k); show(); } }),
           h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
-          h("div", { class: "nm" }, i.title, host ? h("span", { style: "display:block;color:#888;font-size:11px" }, host) : null),
+          h("div", { class: "nm" }, i.title, h("span", { style: "display:block;color:#888;font-size:11px" },
+            (showDupes ? window.SEC[i.type][0] + (host ? " · " : "") : ""), host, reasons ? " · matched on " + reasons.join(" & ") : "")),
           (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, (i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") + (i.proxy ? " · proxy" : "")) : h("span", { class: "no" }, "no link"),
           h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit"));
       })),
@@ -261,20 +287,20 @@ window.renderAdmin = function (root) {
     const t = h("select", {}, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === "game" ? { selected: "" } : {}) }, v[0])));
     const ta = h("textarea", { style: "min-height:220px", placeholder: "Slope 2 | https://example.com/slope2/\nCookie Clicker | https://example.com/cookie/\nBrand New Game | https://example.com/new/" });
     const out = h("p", { class: "msg" });
-    return [h("p", {}, "Paste one per line as ", h("b", {}, "Title | link"), ". Titles that already exist get their link updated; new titles get added. Press the Save button at the top afterwards."),
+    return [h("p", {}, "Paste one per line as ", h("b", {}, "Title | link"), " or ", h("b", {}, "Title | link | picture"), ". Titles that already exist get their link (and picture, if given) updated; new titles get added. Press the Save button at the top afterwards."),
       h("label", {}, "Type"), t, h("label", {}, "List"), ta,
       h("div", { style: "margin-top:12px" }, h("button", { class: "b", onclick: () => {
         let upd = 0, add = 0, bad = [];
         for (const line of ta.value.split("\n")) {
           if (!line.trim()) continue;
-          const i = line.lastIndexOf("|");
-          if (i < 0) { bad.push(line); continue; }
-          const title = line.slice(0, i).trim(), u = line.slice(i + 1).trim();
+          const parts = line.split("|").map((x) => x.trim());
+          if (parts.length < 2) { bad.push(line); continue; }
+          const title = parts[0], u = parts[1], img = parts[2] || "";
           if (!title || !/^https?:\/\//i.test(u)) { bad.push(line); continue; }
           const s = slugify(title);
           const ex = data.items.find((x) => x.type === t.value && (x.slug === s || x.title.toLowerCase() === title.toLowerCase()));
-          if (ex) { ex.url = u; upd++; }
-          else { data.items.push({ id: t.value[0] + "-" + s, type: t.value, slug: s, title, url: u, img: "", genres: [] }); add++; }
+          if (ex) { ex.url = u; if (img) ex.img = img; upd++; }
+          else { data.items.push({ id: t.value[0] + "-" + s, type: t.value, slug: s, title, url: u, img, genres: [] }); add++; }
         }
         if (upd || add) mark();
         out.className = bad.length ? "msg err" : "msg good";

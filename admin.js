@@ -320,7 +320,7 @@ window.renderAdmin = function (root) {
     draw();
     return [wrap, h("button", { class: "b", onclick: () => { data.credits.push({ name: "", youtube: "" }); mark(); draw(); } }, "+ Add credit"),
       h("h2", {}, "Proxy"),
-      h("label", {}, "Extra hosts the proxy may reach (one per line, like cdn.example.com). Games you switch to the proxy are added automatically. Use this for sites a game loads its files from."),
+      h("label", {}, "Extra hosts the proxy may reach (one per line, like cdn.example.com). Games you switch to the proxy are added automatically. Use this for sites a game loads its files from. Start an entry with *. (like *.1games.io) to also allow every subdomain of that site — handy when a game's own site splits its files across several subdomains (cdn, cdn2, api, ...) and Play silently does nothing with the proxy on."),
       h("textarea", { rows: 5, style: "font-family:monospace;font-size:12px", oninput: (e) => { data.proxyHosts = e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean); mark(); } }, (data.proxyHosts || []).join("\n")),
       h("h2", {}, "Form links"),
       h("label", {}, "Suggest a game / report a bug form"), h("input", { value: data.addGameForm || "", oninput: (e) => { data.addGameForm = e.target.value.trim(); mark(); } }),

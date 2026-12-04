@@ -16,6 +16,21 @@ const TYPES = ["game", "app", "movie", "show", "anime"];
 // Only hosts the owner has set up (games switched to proxy in the editor, or the extra hosts list) can be reached, so this is not an open proxy.
 const HOST_OK = /^(?=.{3,200}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}$/;
 const NEVER = /(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com)$/;
+
+// an allow-list entry is either a plain hostname, or "*.base" meaning base + any subdomain of it
+const isWildHost = (h) => h.startsWith("*.");
+const hostEntryOk = (h) => (isWildHost(h) ? HOST_OK.test(h.slice(2)) : HOST_OK.test(h));
+const hostEntryBase = (h) => (isWildHost(h) ? h.slice(2) : h);
+function hostAllowed(host, hosts) {
+  if (hosts.has(host)) return true;
+  for (const h of hosts) {
+    if (isWildHost(h)) {
+      const base = h.slice(2);
+      if (host === base || host.endsWith("." + base)) return true;
+    }
+  }
+  return false;
+}
 const TEXTY = /^(text\/(html|css|javascript|plain|xml)|application\/(javascript|x-javascript|json|xml)|image\/svg\+xml)/i;
 const SANDBOX = "sandbox allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
 
@@ -65,7 +80,7 @@ async function allowedHosts(env, request) {
   for (const it of site.items || []) {
     try { if (it.url && it.proxy) set.add(new URL(it.url).hostname.toLowerCase()); } catch {}
   }
-  for (const h of [...set]) if (NEVER.test(h) || !HOST_OK.test(h)) set.delete(h);
+  for (const h of [...set]) if (NEVER.test(hostEntryBase(h)) || !hostEntryOk(h)) set.delete(h);
   return set;
 }
 
@@ -75,7 +90,7 @@ async function proxy(request, env, url) {
   if (!m) return new Response("Not found", { status: 404 });
   const host = m[1].toLowerCase();
   const hosts = await allowedHosts(env, request);
-  if (!hosts.has(host)) return new Response("That host isn't set up for the proxy.", { status: 403 });
+  if (!hostAllowed(host, hosts)) return new Response("That host isn't set up for the proxy.", { status: 403 });
 
   const target = "https://" + host + (m[2] || "/") + url.search;
   const hdr = new Headers();
@@ -99,7 +114,7 @@ async function proxy(request, env, url) {
     try {
       const to = new URL(up.headers.get("location"), target);
       const th = to.hostname.toLowerCase();
-      if (!hosts.has(th)) return new Response("Redirected to a host that isn't set up for the proxy: " + th, { status: 502 });
+      if (!hostAllowed(th, hosts)) return new Response("Redirected to a host that isn't set up for the proxy: " + th, { status: 502 });
       out.set("location", "/px/" + th + to.pathname + to.search);
       return new Response(null, { status: up.status, headers: out });
     } catch { return new Response("Bad redirect", { status: 502 }); }
@@ -121,8 +136,14 @@ async function proxy(request, env, url) {
 // point links that go to proxied hosts (or to the page's own host root) back through /px/
 function rewrite(text, hosts, host, isHtml, ctype) {
   for (const h of hosts) {
-    const esc = h.replace(/\./g, "\\.");
-    text = text.replace(new RegExp("(?:https?:)?(\\\\?/)\\\\?/" + esc + "(?=[/\\\\\"'?#)\\s<>]|$)", "gi"), (_m, sl) => "/px/".replace(/\//g, sl) + h);
+    if (isWildHost(h)) {
+      const escBase = h.slice(2).replace(/\./g, "\\.");
+      const re = new RegExp("(?:https?:)?(\\\\?/)\\\\?/((?:[a-z0-9-]+\\.)*" + escBase + ")(?=[/\\\\\"'?#)\\s<>]|$)", "gi");
+      text = text.replace(re, (_m, sl, mh) => "/px/".replace(/\//g, sl) + mh.toLowerCase());
+    } else {
+      const esc = h.replace(/\./g, "\\.");
+      text = text.replace(new RegExp("(?:https?:)?(\\\\?/)\\\\?/" + esc + "(?=[/\\\\\"'?#)\\s<>]|$)", "gi"), (_m, sl) => "/px/".replace(/\//g, sl) + h);
+    }
   }
   const pre = "/px/" + host;
   if (isHtml) {
@@ -189,7 +210,7 @@ function clean(body) {
   }));
   out.proxyHosts = (Array.isArray(body.proxyHosts) ? body.proxyHosts : []).slice(0, 100)
     .map((x) => str(x, 200).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[\/:?#].*$/, ""))
-    .filter((x) => HOST_OK.test(x));
+    .filter((x) => hostEntryOk(x));
   for (const k of ["discord", "addGameForm", "addMovieForm"]) {
     const v = str(body[k], 500).trim();
     if (v && !SAFE_URL.test(v)) throw new Error(`${k} must be an http(s) link`);

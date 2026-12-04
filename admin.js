@@ -18,6 +18,8 @@ window.renderAdmin = function (root) {
   let tab = "items";
   let typeFilter = "game", query = "", onlyMissing = false;
   let linkFilter = "", proxyFilter = "all";
+  let onlyNoGenre = false;
+  let genreToAssign = "";
   let showDupes = false;
   let selected = new Set();
   const keyOf = (i) => i.type + "|" + i.slug;
@@ -232,10 +234,12 @@ window.renderAdmin = function (root) {
       : data.items.filter((i) => i.type === typeFilter
         && i.title.toLowerCase().includes(query.toLowerCase())
         && (!onlyMissing || !(i.url || i.html || (i.episodes || []).length))
+        && (!onlyNoGenre || !(i.genres || []).length)
         && (!linkFilter || hostOf(i.url).toLowerCase().includes(linkFilter.toLowerCase()) || (i.url || "").toLowerCase().includes(linkFilter.toLowerCase()))
         && (proxyFilter === "all" || (proxyFilter === "proxied" ? !!i.proxy : !i.proxy))))
       .sort((a, b) => a.title.localeCompare(b.title));
     const missing = data.items.filter((i) => i.type === typeFilter && !(i.url || i.html || (i.episodes || []).length)).length;
+    const noGenre = data.items.filter((i) => i.type === typeFilter && !(i.genres || []).length).length;
     const q = h("input", { value: query, placeholder: "Search…", oninput: (e) => { query = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder='Search…']"); n.focus(); n.setSelectionRange(pos, pos); } });
     const lf = h("input", { value: linkFilter, placeholder: "Filter by link (e.g. truffled, gamesnacks…)", oninput: (e) => { linkFilter = e.target.value; const pos = e.target.selectionStart; show(); const n = root.querySelector(".ad input[placeholder^='Filter by link']"); n.focus(); n.setSelectionRange(pos, pos); } });
     const visKeys = list.map(keyOf);
@@ -246,6 +250,20 @@ window.renderAdmin = function (root) {
       if (!targets.length) { alert(selCount ? "None of the selected entries can be proxied (they need a link, or pasted HTML plus a host in the extra-hosts box)." : "Select some entries first (or check \"select all visible\" below)."); return; }
       if (!confirm("Turn the proxy " + (on ? "ON" : "OFF") + " for " + targets.length + " selected entr" + (targets.length === 1 ? "y" : "ies") + "?")) return;
       targets.forEach((i) => { i.proxy = on; });
+      mark(); show();
+    };
+    const addGenreToSelected = () => {
+      const targets = list.filter((i) => selected.has(keyOf(i)));
+      if (!genreToAssign) { alert("Pick a genre from the dropdown first."); return; }
+      if (!targets.length) { alert("Select some entries first (or check \"select all visible\" below)."); return; }
+      targets.forEach((i) => { if (!(i.genres || []).includes(genreToAssign)) i.genres = [...(i.genres || []), genreToAssign]; });
+      mark(); show();
+    };
+    const clearGenresForSelected = () => {
+      const targets = list.filter((i) => selected.has(keyOf(i)));
+      if (!targets.length) { alert("Select some entries first (or check \"select all visible\" below)."); return; }
+      if (!confirm("Clear all genres from " + targets.length + " selected entr" + (targets.length === 1 ? "y" : "ies") + "?")) return;
+      targets.forEach((i) => { i.genres = []; });
       mark(); show();
     };
     return [
@@ -265,7 +283,14 @@ window.renderAdmin = function (root) {
       showDupes ? null : h("div", { class: "row", style: "margin:8px 0" },
         h("button", { class: "b g", onclick: () => setProxyForSelected(true) }, "Proxy ON for selected" + (selCount ? " (" + selCount + ")" : "")),
         h("button", { class: "b g", onclick: () => setProxyForSelected(false) }, "Proxy OFF for selected" + (selCount ? " (" + selCount + ")" : ""))),
+      showDupes || !data.genres.length ? null : h("div", { class: "row", style: "margin:8px 0" },
+        h("select", { onchange: (e) => { genreToAssign = e.target.value; } },
+          h("option", { value: "" }, "Pick a genre…"),
+          data.genres.map((g) => h("option", { value: g, ...(g === genreToAssign ? { selected: "" } : {}) }, g))),
+        h("button", { class: "b g", onclick: addGenreToSelected }, "Add genre to selected" + (selCount ? " (" + selCount + ")" : "")),
+        h("button", { class: "b g", onclick: clearGenresForSelected }, "Clear genres for selected" + (selCount ? " (" + selCount + ")" : ""))),
       showDupes ? null : h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(onlyMissing ? { checked: "" } : {}), onchange: (e) => { onlyMissing = e.target.checked; show(); } }), "Only show ones with no link yet (" + missing + ")"),
+      showDupes ? null : h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(onlyNoGenre ? { checked: "" } : {}), onchange: (e) => { onlyNoGenre = e.target.checked; show(); } }), "Only show ones with no genre yet (" + noGenre + ")"),
       h("label", { style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", style: "width:auto", ...(allVisSelected ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) visKeys.forEach((k) => selected.add(k)); else visKeys.forEach((k) => selected.delete(k)); show(); } }), "Select all shown below (" + list.length + ")"),
       h("div", { style: "margin-top:10px" }, list.map((i) => {
         const k = keyOf(i);
@@ -275,7 +300,8 @@ window.renderAdmin = function (root) {
           h("input", { type: "checkbox", style: "width:auto;flex:none", ...(selected.has(k) ? { checked: "" } : {}), onchange: (e) => { if (e.target.checked) selected.add(k); else selected.delete(k); show(); } }),
           h("div", { class: "th", style: i.img ? `background-image:url("${i.img.replace(/"/g, "%22")}")` : "" }),
           h("div", { class: "nm" }, i.title, h("span", { style: "display:block;color:#888;font-size:11px" },
-            (showDupes ? window.SEC[i.type][0] + (host ? " · " : "") : ""), host, reasons ? " · matched on " + reasons.join(" & ") : "")),
+            (showDupes ? window.SEC[i.type][0] + (host ? " · " : "") : ""), host, reasons ? " · matched on " + reasons.join(" & ") : "",
+            (i.genres || []).length ? " · " + i.genres.join(", ") : "")),
           (i.url || i.html || (i.episodes || []).length) ? h("span", { class: "ok" }, (i.html ? "has HTML" : (i.episodes || []).length ? (i.episodes.length + " episodes") : "has link") + (i.proxy ? " · proxy" : "")) : h("span", { class: "no" }, "no link"),
           h("button", { class: "b g", onclick: () => editItem(i, false) }, "Edit"));
       })),
@@ -287,7 +313,7 @@ window.renderAdmin = function (root) {
     const t = h("select", {}, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === "game" ? { selected: "" } : {}) }, v[0])));
     const ta = h("textarea", { style: "min-height:220px", placeholder: "Slope 2 | https://example.com/slope2/\nCookie Clicker | https://example.com/cookie/\nBrand New Game | https://example.com/new/" });
     const out = h("p", { class: "msg" });
-    return [h("p", {}, "Paste one per line as ", h("b", {}, "Title | link"), " or ", h("b", {}, "Title | link | picture"), ". Titles that already exist get their link (and picture, if given) updated; new titles get added. Press the Save button at the top afterwards."),
+    return [h("p", {}, "Paste one per line as ", h("b", {}, "Title | link"), ", ", h("b", {}, "Title | link | picture"), ", or ", h("b", {}, "Title | link | picture | genre"), " (genre must spell one of your existing genres exactly, or it's ignored). Only new titles get added. Anything whose title already exists is left alone, never changed. Press the Save button at the top afterwards."),
       h("label", {}, "Type"), t, h("label", {}, "List"), ta,
       h("div", { style: "margin-top:12px" }, h("button", { class: "b", onclick: () => {
         let add = 0, bad = [], skipped = [];
@@ -296,13 +322,14 @@ window.renderAdmin = function (root) {
           const parts = line.split("|").map((x) => x.trim());
           if (parts.length < 2) { bad.push(line); continue; }
           const title = parts[0], u = parts[1], img = parts[2] || "";
+          const genre = parts[3] && data.genres.includes(parts[3]) ? parts[3] : "";
           if (!title || !/^https?:\/\//i.test(u)) { bad.push(line); continue; }
           const s = slugify(title);
           // never touch an existing entry here, even if its slug or title happens to collide —
           // this box is for adding new ones only
           const ex = data.items.find((x) => x.type === t.value && (x.slug === s || x.title.toLowerCase() === title.toLowerCase()));
           if (ex) { skipped.push(title); continue; }
-          data.items.push({ id: t.value[0] + "-" + s, type: t.value, slug: s, title, url: u, img, genres: [] }); add++;
+          data.items.push({ id: t.value[0] + "-" + s, type: t.value, slug: s, title, url: u, img, genres: genre ? [genre] : [] }); add++;
         }
         if (add) mark();
         out.className = bad.length ? "msg err" : "msg good";
@@ -321,7 +348,31 @@ window.renderAdmin = function (root) {
     };
     draw();
     const n = h("input", { placeholder: "New genre name" });
-    return [h("p", {}, "Tick which games belong to a genre from each game's Edit window."), wrap, h("div", { class: "row" }, n, h("button", { class: "b", onclick: () => { const v = n.value.trim(); if (v && !data.genres.includes(v)) { data.genres.push(v); mark(); n.value = ""; draw(); } } }, "Add genre"))];
+    // bulk add: one per line (commas also work), skips blanks and anything already in the list (ignoring capitals)
+    const ta = h("textarea", { rows: "8", placeholder: "Paste genre names, one per line (or separated by commas)\nPlatformer\nPuzzle\nHorror" });
+    const out = h("div", {});
+    const bulkAdd = () => {
+      const have = new Set(data.genres.map((g) => g.toLowerCase()));
+      const added = [], skipped = [];
+      for (const raw of ta.value.split(/[\n,]/)) {
+        const v = raw.trim();
+        if (!v) continue;
+        if (have.has(v.toLowerCase())) { skipped.push(v); continue; }
+        have.add(v.toLowerCase());
+        data.genres.push(v);
+        added.push(v);
+      }
+      if (added.length) { mark(); draw(); ta.value = ""; }
+      out.className = added.length ? "msg good" : "msg err";
+      out.textContent = added.length || skipped.length
+        ? `${added.length} added${added.length ? ": " + added.join(", ") : ""}.` + (skipped.length ? ` ${skipped.length} already existed: ${skipped.join(", ")}.` : "") + (added.length ? " Press Save at the top." : "")
+        : "Nothing to add. Paste some genre names first.";
+    };
+    return [h("p", {}, "Tick which games belong to a genre from each game's Edit window."), wrap,
+      h("div", { class: "row" }, n, h("button", { class: "b", onclick: () => { const v = n.value.trim(); if (v && !data.genres.some((g) => g.toLowerCase() === v.toLowerCase())) { data.genres.push(v); mark(); n.value = ""; draw(); } } }, "Add genre")),
+      h("h3", { style: "margin-top:20px" }, "Bulk add genres"),
+      h("p", {}, "Paste a bunch of genre names at once. Names that already exist are skipped. Remember each genre's tile picture goes in the /genres/ folder as its name in lowercase with dashes (e.g. Card & Board → card-board.png)."),
+      ta, h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "b", onclick: bulkAdd }, "Add all")), out];
   }
 
   function updatesTab() {

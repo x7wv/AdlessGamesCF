@@ -46,7 +46,9 @@ const embed = (u) => {
   return m ? "https://drive.google.com/file/d/" + m[1] + "/preview" : u;
 };
 
-const canProxy = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !/(^|\.)(drive\.google\.com|youtube\.com|youtu\.be)$/.test(x.hostname); } catch { return false; } };
+// gn-math.dev is left out: its pages build their own game frame and break when proxied (the game's
+// code shows up as text), so those games always load straight from gn-math.dev, whatever the proxy flag says.
+const canProxy = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !/(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|gn-math\.dev)$/.test(x.hostname); } catch { return false; } };
 const viaProxy = (u) => { const x = new URL(u); return "/px/" + x.hostname + x.pathname + x.search; };
 
 // "Doesn't work?" button + little form under the player

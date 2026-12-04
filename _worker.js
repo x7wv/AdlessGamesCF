@@ -61,12 +61,24 @@ const AD_SCRIPT_RE = new RegExp("<script\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOS
 const AD_IFRAME_RE = new RegExp("<iframe\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*>\\s*<\\/iframe\\s*>", "gi");
 const AD_IMG_RE = new RegExp("<img\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*\\/?>", "gi");
 
-// strip known ad-network <script>/<iframe>/<img> embeds and block pop-up/pop-under windows
-function stripAds(text) {
+// strip known ad-network <script>/<iframe>/<img> embeds and block pop-up/pop-under windows.
+// proxyPrefix (e.g. "/px/1games.io"), when given, also patches fetch()/XHR so that a script
+// on the proxied page asking for a root-relative path like "/api/x" (which would otherwise
+// silently hit our own site's root instead of the proxied site) gets routed back through the
+// proxy instead.
+function stripAds(text, proxyPrefix) {
   text = text.replace(AD_SCRIPT_RE, "");
   text = text.replace(AD_IFRAME_RE, "");
   text = text.replace(AD_IMG_RE, "");
-  const guard = "<script>(function(){try{window.open=function(){return null;};}catch(e){}})();</script>";
+  const popupGuard = "try{window.open=function(){return null;};}catch(e){}";
+  const fixGuard = proxyPrefix
+    ? "try{var P=" + JSON.stringify(proxyPrefix) + ";" +
+      "function px_fix(u){try{if(typeof u!=='string'||u.length<2)return u;if(u.charAt(0)==='/'&&u.charAt(1)!=='/'&&u.indexOf(P+'/')!==0&&u!==P)return P+u;return u;}catch(e){return u;}}" +
+      "var px_open=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=px_fix(u);return px_open.apply(this,arguments);};" +
+      "var px_fetch=window.fetch;if(px_fetch)window.fetch=function(u,o){try{if(typeof u==='string')u=px_fix(u);else if(u&&typeof u.url==='string')u=new Request(px_fix(u.url),u);}catch(e){}return px_fetch.call(this,u,o);};" +
+      "}catch(e){}"
+    : "";
+  const guard = "<script>(function(){" + popupGuard + fixGuard + "})();</script>";
   if (/<head[^>]*>/i.test(text)) text = text.replace(/<head[^>]*>/i, (m) => m + guard);
   else if (/<html[^>]*>/i.test(text)) text = text.replace(/<html[^>]*>/i, (m) => m + guard);
   else text = guard + text;
@@ -85,7 +97,8 @@ async function allowedHosts(env, request) {
 }
 
 async function proxy(request, env, url) {
-  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  const method = request.method;
+  if (method !== "GET" && method !== "HEAD" && method !== "POST") return new Response("Method not allowed", { status: 405 });
   const m = url.pathname.match(/^\/px\/([^/]+)(\/.*)?$/);
   if (!m) return new Response("Not found", { status: 404 });
   const host = m[1].toLowerCase();
@@ -94,12 +107,13 @@ async function proxy(request, env, url) {
 
   const target = "https://" + host + (m[2] || "/") + url.search;
   const hdr = new Headers();
-  for (const k of ["range", "accept", "accept-language", "if-none-match", "if-modified-since"]) {
+  for (const k of ["range", "accept", "accept-language", "if-none-match", "if-modified-since", "content-type"]) {
     const v = request.headers.get(k); if (v) hdr.set(k, v);
   }
   hdr.set("user-agent", request.headers.get("user-agent") || "Mozilla/5.0");
+  const body = method === "POST" ? await request.arrayBuffer() : undefined;
   let up;
-  try { up = await fetch(target, { method: request.method, headers: hdr, redirect: "manual" }); }
+  try { up = await fetch(target, { method, headers: hdr, body, redirect: "manual" }); }
   catch (e) { return new Response("Couldn't reach " + host, { status: 502 }); }
 
   const out = new Headers();
@@ -127,13 +141,17 @@ async function proxy(request, env, url) {
     return new Response(request.method === "HEAD" ? null : up.body, { status: up.status, headers: out });
   }
   let text = await up.text();
-  if (isHtml) text = stripAds(text);
+  if (isHtml) text = stripAds(text, "/px/" + host);
   text = rewrite(text, hosts, host, isHtml, ctype);
   out.delete("content-length"); out.delete("etag"); out.delete("content-range");
   return new Response(text, { status: up.status, headers: out });
 }
 
-// point links that go to proxied hosts (or to the page's own host root) back through /px/
+// point links that go to proxied hosts (or, when host is given, to the page's own host root)
+// back through /px/. host is the hostname the page itself is currently being proxied as
+// (e.g. serving /px/1games.io/...) — omit it (null/undefined) when there is no single such
+// host, as for a pasted raw-HTML game, which isn't itself served under /px/ and may reference
+// several different external hosts; in that case only the absolute/protocol-relative pass runs.
 function rewrite(text, hosts, host, isHtml, ctype) {
   for (const h of hosts) {
     if (isWildHost(h)) {
@@ -145,13 +163,15 @@ function rewrite(text, hosts, host, isHtml, ctype) {
       text = text.replace(new RegExp("(?:https?:)?(\\\\?/)\\\\?/" + esc + "(?=[/\\\\\"'?#)\\s<>]|$)", "gi"), (_m, sl) => "/px/".replace(/\//g, sl) + h);
     }
   }
-  const pre = "/px/" + host;
-  if (isHtml) {
-    text = text.replace(/(\s(?:src|href|action|data-src|poster)\s*=\s*["'])\/(?!\/|px\/)/gi, "$1" + pre + "/");
-    text = text.replace(/(<meta[^>]+content\s*=\s*["']\d+;\s*url=)\/(?!\/|px\/)/gi, "$1" + pre + "/");
-  }
-  if (isHtml || ctype === "text/css") {
-    text = text.replace(/url\(\s*(["']?)\/(?!\/|px\/)/gi, "url($1" + pre + "/");
+  if (host) {
+    const pre = "/px/" + host;
+    if (isHtml) {
+      text = text.replace(/(\s(?:src|href|action|data-src|poster)\s*=\s*["'])\/(?!\/|px\/)/gi, "$1" + pre + "/");
+      text = text.replace(/(<meta[^>]+content\s*=\s*["']\d+;\s*url=)\/(?!\/|px\/)/gi, "$1" + pre + "/");
+    }
+    if (isHtml || ctype === "text/css") {
+      text = text.replace(/url\(\s*(["']?)\/(?!\/|px\/)/gi, "url($1" + pre + "/");
+    }
   }
   return text;
 }
@@ -262,7 +282,17 @@ async function api(request, env, url) {
     if (!env.SITE || !GKEY.test(key)) return new Response("Not found", { status: 404 });
     const v = await env.SITE.get("game:" + key);
     if (v === null) return new Response("Not found", { status: 404 });
-    return new Response(stripAds(v), {
+    let out = stripAds(v);
+    // if this pasted game is marked "load through the proxy", also route any of its absolute
+    // references to allowed hosts (the admin's extra-hosts list) back through /px/, so a CDN
+    // or font host it loads from can be reached even when it's blocked directly
+    const site = await loadSite(env, request);
+    const it = (site.items || []).find((x) => x.type + "-" + x.slug === key);
+    if (it && it.proxy) {
+      const hosts = await allowedHosts(env, request);
+      out = rewrite(out, hosts, null, true, "text/html");
+    }
+    return new Response(out, {
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-cache",
@@ -338,6 +368,26 @@ export default {
       try { return await api(request, env, url); }
       catch (e) { return json({ error: "Server error: " + e.message }, 500); }
     }
+    // safety net: a script on a proxied page sometimes asks for a root-relative path (like
+    // "/some.ajax") that our own patching in stripAds() didn't catch in time; if that request's
+    // Referer shows it came from one of our /px/<host>/ pages, send it back through the proxy
+    // for that host instead of falling through to the site itself.
+    if (url.pathname !== "/" && !url.pathname.startsWith("/px/") && (request.method === "GET" || request.method === "POST")) {
+      const ref = request.headers.get("referer") || "";
+      try {
+        const refUrl = new URL(ref);
+        if (refUrl.origin === url.origin) {
+          const rm = refUrl.pathname.match(/^\/px\/([^/]+)\//);
+          if (rm) {
+            const fixedUrl = new URL(url.toString());
+            fixedUrl.pathname = "/px/" + rm[1] + url.pathname;
+            try { return await proxy(request, env, fixedUrl); }
+            catch (e) { /* fall through to normal handling below */ }
+          }
+        }
+      } catch {}
+    }
+
     let res = await env.ASSETS.fetch(request);
     // single-page-app fallback: unknown paths without a file extension get the app shell
     if (res.status === 404 && request.method === "GET" && !/\.[a-z0-9]{2,5}$/i.test(url.pathname)) {

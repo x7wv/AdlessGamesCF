@@ -162,7 +162,7 @@ window.renderAdmin = function (root) {
       h("label", {}, "Link slug (the end of the page address)"), sl,
       h("label", {}, "Game / embed URL"), url,
       h("p", { class: "hint" }, "Paste the link that opens the game. You can also paste the whole <iframe> code and I'll pull the link out."),
-      h("label", { style: "display:flex;gap:8px;align-items:center;margin-top:10px" }, px, "Load this through the proxy (turn on when the game's website is blocked)"),
+      h("label", { style: "display:flex;gap:8px;align-items:center;margin-top:10px" }, px, "Load this through the proxy (turn on when the game's website is blocked, or — for pasted HTML — when it loads something from an extra host you listed below)"),
       h("label", {}, "Episodes / parts (Google Drive links)"), eps,
       h("p", { class: "hint" }, "For shows, anime or multi-part movies. Paste the Drive share link for each. Leave empty and use the single link above for a normal movie."),
       h("label", {}, "Game HTML code"), code,

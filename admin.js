@@ -474,7 +474,7 @@ window.renderAdmin = function (root) {
   // ---- Ad blocker tab: scan games for ad networks, then proxy only the ones that have ads ----
   const scan = { running: false, stop: false, done: 0, total: 0, res: new Map(), picked: null };   // res: key -> result
   let adDraw = () => {};   // redraw of whichever Ad blocker tab is on screen now
-  const proxiable = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !/(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com)$/.test(x.hostname); } catch { return false; } };
+  const proxiable = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !/(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com|gn-math\.dev)$/.test(x.hostname); } catch { return false; } };
   function adTab() {
     const out = h("div", {});
     const status = h("p", { class: "msg" });

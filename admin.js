@@ -471,9 +471,113 @@ window.renderAdmin = function (root) {
       msg, wrap];
   }
 
+  // ---- Ad blocker tab: scan games for ad networks, then proxy only the ones that have ads ----
+  const scan = { running: false, stop: false, done: 0, total: 0, res: new Map(), picked: null };   // res: key -> result
+  let adDraw = () => {};   // redraw of whichever Ad blocker tab is on screen now
+  const proxiable = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !/(^|\.)(drive\.google\.com|youtube\.com|youtu\.be|googlevideo\.com)$/.test(x.hostname); } catch { return false; } };
+  function adTab() {
+    const out = h("div", {});
+    const status = h("p", { class: "msg" });
+    const onlyOff = h("input", { type: "checkbox", style: "width:auto", checked: "" });
+    const targets = () => data.items.filter((i) => (i.type === "game" || i.type === "app") && i.url && !i.html && proxiable(i.url) && (!onlyOff.checked || !i.proxy));
+    const draw = () => {
+      const rows = data.items.filter((i) => scan.res.has(keyOf(i)));
+      const withAds = rows.filter((i) => (scan.res.get(keyOf(i)).ads || []).length);
+      const failed = rows.filter((i) => scan.res.get(keyOf(i)).error);
+      const trackersOnly = rows.filter((i) => { const r = scan.res.get(keyOf(i)); return !r.error && !(r.ads || []).length && (r.trackers || []).length; }).length;
+      const clean = rows.length - withAds.length - failed.length - trackersOnly;
+      if (!scan.picked) scan.picked = new Set();
+      status.className = scan.loggedOut ? "msg err" : "msg";
+      status.textContent = scan.loggedOut ? "Logged out partway through. Log in again and scan again." : scan.total ? (scan.running ? `Scanning… ${scan.done} of ${scan.total}` : `Scanned ${scan.done} of ${scan.total}.`)
+        + ` ${withAds.length} with ads · ${trackersOnly} trackers only · ${clean} clean · ${failed.length} couldn't check` : "";
+      const turnOn = () => {
+        let n = 0;
+        for (const i of withAds) if (scan.picked.has(keyOf(i)) && proxiable(i.url) && !i.proxy) { i.proxy = true; n++; }
+        if (n) { mark(); }
+        scan.picked = new Set();
+        alert(n ? `Ad blocker turned on for ${n} game${n === 1 ? "" : "s"}. Press Save at the top.` : "Nothing new to turn on.");
+        draw();
+      };
+      out.replaceChildren(
+        withAds.length ? h("div", {},
+          h("h3", { style: "margin-top:18px" }, `Games with ads (${withAds.length})`),
+          h("div", { class: "row", style: "margin:6px 0" },
+            h("button", { class: "b", onclick: turnOn }, `Turn ad blocker on for ticked (${scan.picked.size})`),
+            h("button", { class: "b g", onclick: () => { scan.picked = new Set(withAds.filter((i) => !i.proxy && proxiable(i.url)).map(keyOf)); draw(); } }, "Tick all"),
+            h("button", { class: "b g", onclick: () => { scan.picked = new Set(); draw(); } }, "Untick all")),
+          withAds.map((i) => {
+            const r = scan.res.get(keyOf(i));
+            const can = proxiable(i.url);
+            const box = h("input", { type: "checkbox", style: "width:auto", ...(scan.picked.has(keyOf(i)) ? { checked: "" } : {}), ...(i.proxy || !can ? { disabled: "" } : {}),
+              onchange: (e) => { e.target.checked ? scan.picked.add(keyOf(i)) : scan.picked.delete(keyOf(i)); draw(); } });
+            return h("div", { class: "item" }, box,
+              h("div", { style: "flex:1;min-width:0" }, h("b", {}, i.title), " ",
+                h("span", { class: "hint" }, hostOf(i.url) + " · " + r.ads.join(", ")
+                  + (r.copied ? " · same page as the rest of this site" : "")
+                  + (i.proxy ? " · blocker ON" : !can ? " · can't be blocked (Google Drive / YouTube)" : ""))),
+              h("a", { class: "b g", href: window.itemPath(i), target: "_blank", rel: "noopener" }, "Open"));
+          })) : null,
+        failed.length ? h("details", { style: "margin-top:16px" }, h("summary", { class: "hint", style: "cursor:pointer" }, `Couldn't check ${failed.length} (site down, blocked our server, or not a web page)`),
+          failed.map((i) => h("div", { class: "hint" }, i.title + " — " + hostOf(i.url) + " — " + scan.res.get(keyOf(i)).error))) : null);
+    };
+    const run = async () => {
+      if (scan.running) return;
+      const list = targets();
+      scan.running = true; scan.stop = false; scan.loggedOut = false; scan.done = 0; scan.total = list.length; scan.res = new Map(); scan.picked = new Set();
+      if (tab === "ads") show();
+      const inflight = new Map();   // host -> requests in flight
+      const byHost = new Map();   // host -> [hashes]  (skip the rest of a site that serves the same page for every game)
+      let idx = 0;
+      const worker = async () => {
+        while (!scan.stop && idx < list.length) {
+          const it = list[idx++];
+          const host = hostOf(it.url);
+          if (!byHost.has(host)) byHost.set(host, []);
+          const seen = byHost.get(host);
+          const busy = inflight.get(host) || 0;
+          if (seen.length < 3 && busy >= 3 - seen.length && !(seen.length === 0 && busy === 0)) {
+            // wait for this site's first few results before sending more to it; do something else meanwhile
+            list.push(it); await new Promise((r) => setTimeout(r, 40)); continue;
+          }
+          if (seen.length >= 3 && seen.every((x) => x.hash && x.hash === seen[0].hash)) {
+            scan.res.set(keyOf(it), { ...seen[0], copied: true });
+            if ((seen[0].ads || []).length && !it.proxy && proxiable(it.url)) scan.picked.add(keyOf(it));
+          } else {
+            inflight.set(host, busy + 1);
+            try {
+              const r = await call("/api/adscan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: it.url }) });
+              const v = r.ok === false && !r.ads ? { error: r.error || ("HTTP " + r.status) } : r.status >= 400 ? { ...r, error: "HTTP " + r.status } : r;
+              scan.res.set(keyOf(it), v);
+              if (!v.error) seen.push(v);
+              if ((v.ads || []).length && !it.proxy && proxiable(it.url)) scan.picked.add(keyOf(it));   // tick new finds by default
+            } catch (e) {
+              if (/Not allowed/.test(e.message)) { scan.stop = true; status.className = "msg err"; scan.loggedOut = true; return; }
+              scan.res.set(keyOf(it), { error: e.message });
+            } finally { inflight.set(host, (inflight.get(host) || 1) - 1); }
+          }
+          scan.done++;
+          if (scan.done % 5 === 0 || scan.done === list.length) adDraw();
+        }
+      };
+      await Promise.all(Array.from({ length: 6 }, worker));
+      scan.running = false;
+      if (tab === "ads") show(); else adDraw();
+    };
+    adDraw = draw;
+    draw();
+    return [
+      h("p", {}, "The ad blocker removes ads, ad pop-ups and trackers from games that load through the proxy, including ads a game tries to load later on. Proxying makes a game load through your server, so instead of turning it on everywhere, scan your games and turn it on only for the ones that actually have ads. Everything else keeps loading straight from its own site, as fast as before."),
+      h("p", { class: "hint" }, "Pasted-HTML games always have the blocker on. The scan reads each game's page (and one frame inside it), so ads that only appear after you click Play may not show up. If someone reports ads on a game, turn its proxy on from its Edit window."),
+      h("label", { style: "display:flex;gap:8px;align-items:center;color:#ddd" }, onlyOff, "Skip games that already have the blocker on"),
+      h("div", { class: "row", style: "margin:10px 0" },
+        h("button", { class: "b", ...(scan.running ? { disabled: "" } : {}), onclick: run }, scan.running ? "Scanning…" : scan.total ? "Scan again" : "Scan games for ads"),
+        scan.running ? h("button", { class: "b r", onclick: () => { scan.stop = true; } }, "Stop") : null),
+      status, out];
+  }
+
   function show() {
     const msg = h("span", { class: "msg" }, dirty ? "Unsaved changes" : "");
-    const tabs = { items: ["Games & more", itemsTab], bulk: ["Bulk add links", bulkTab], genres: ["Genres", genresTab], updates: ["Updates", updatesTab], credits: ["Credits & links", creditsTab], pics: ["Pictures", picturesTab], reports: ["Reports" + (reports && reports.length ? " (" + reports.length + ")" : ""), reportsTab] };
+    const tabs = { items: ["Games & more", itemsTab], bulk: ["Bulk add links", bulkTab], genres: ["Genres", genresTab], updates: ["Updates", updatesTab], credits: ["Credits & links", creditsTab], pics: ["Pictures", picturesTab], ads: ["Ad blocker", adTab], reports: ["Reports" + (reports && reports.length ? " (" + reports.length + ")" : ""), reportsTab] };
     mount(
       h("h1", {}, "Editor"),
       h("div", { class: "save" }, msg, h("button", { class: "b", onclick: () => save(msg) }, "Save"), h("button", { class: "b g", onclick: () => { try { sessionStorage.removeItem(KEY); } catch {} pw = ""; login(); } }, "Log out"), h("a", { class: "b g", href: "/", style: "text-decoration:none" }, "View site")),

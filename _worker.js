@@ -40,32 +40,82 @@ const SANDBOX = "sandbox allow-scripts allow-same-origin allow-pointer-lock allo
 // every ad (some sites deliberately disguise ads as ordinary game files), so it's one more
 // layer on top of the proxy, not a replacement for it.
 const AD_HOSTS = [
-  "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
-  "googletagmanager.com", "googletagservices.com", "adservice.google.com", "imasdk.googleapis.com",
+  "doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagservices.com",
+  "adservice.google.com", "imasdk.googleapis.com", "pagead2.googlesyndication.com",
   "amazon-adsystem.com", "2mdn.net", "adnxs.com", "adsrvr.org", "pubmatic.com", "rubiconproject.com",
-  "openx.net", "smartadserver.com", "adform.net", "criteo.com", "media.net", "yieldmo.com",
-  "sharethrough.com", "teads.tv", "moatads.com", "scorecardresearch.com", "quantserve.com",
+  "openx.net", "smartadserver.com", "adform.net", "criteo.com", "criteo.net", "media.net", "yieldmo.com",
+  "sharethrough.com", "teads.tv", "moatads.com",
   "taboola.com", "outbrain.com", "revcontent.com", "mgid.com", "zedo.com",
-  "propellerads.com", "propellerclick.com", "popads.net", "poper.ads", "popmyads.com",
+  "propellerads.com", "propellerclick.com", "popads.net", "poper.ads", "popmyads.com", "popcash.net",
   "exoclick.com", "juicyads.com", "trafficjunky.net", "adsterra.com", "hilltopads.net",
   "clickadu.com", "adcash.com", "bidvertiser.com", "adroll.com", "chartboost.com",
   "applovin.com", "vungle.com", "ironsrc.com", "unityads.unity3d.com", "ads.yahoo.com",
   "advertising.com", "adtech.de", "serving-sys.com", "contextweb.com", "casalemedia.com",
-  "bluekai.com", "adsymptotic.com", "adk2.com", "adsafeprotected.com", "ad-score.com",
+  "adsymptotic.com", "adk2.com", "adsafeprotected.com", "ad-score.com",
+  // ad networks common on browser-game sites
+  "adinplay.com", "playwire.com", "venatusmedia.com", "aniview.com", "vidoomy.com", "primis.tech",
+  "springserve.com", "spotxchange.com", "spotx.tv", "fwmrm.net", "33across.com", "lijit.com",
+  "sovrn.com", "indexww.com", "gumgum.com", "yieldlove.com", "admixer.net", "a-ads.com",
+  "coinzilla.com", "highperformanceformat.com", "profitablecpmrate.com", "effectivegatecpm.com",
+  "monetag.com", "adsco.re", "onclickads.net", "onclkds.com", "richads.com", "galaksion.com",
+  "adskeeper.com", "adskeeper.co.uk", "admaven.com", "ad-maven.com", "infolinks.com",
+  "undertone.com", "kargo.com", "triplelift.com", "3lift.com", "bidswitch.net", "smaato.net",
+  "inmobi.com", "adcolony.com", "mopub.com", "startapp.com", "aditude.io", "freestar.com",
+  "pubfuture.com", "pubfuture-ad.com", "adpushup.com", "ezoic.net", "ezojs.com", "mediavine.com",
+  "adthrive.com", "raptive.com", "snigelweb.com", "nitropay.com", "rumble.com/embedjs",
 ];
+// trackers: blocked inside proxied games too, but on their own they don't make a game worth proxying
+const TRACKER_HOSTS = [
+  "google-analytics.com", "googletagmanager.com", "analytics.google.com", "scorecardresearch.com",
+  "quantserve.com", "bluekai.com", "hotjar.com", "clarity.ms", "mixpanel.com", "segment.io",
+  "segment.com", "amplitude.com", "yandex.ru/metrika", "mc.yandex.ru", "facebook.net", "connect.facebook.net",
+  "hs-analytics.net", "newrelic.com", "nr-data.net", "histats.com", "statcounter.com",
+];
+const BLOCK_HOSTS = [...AD_HOSTS, ...TRACKER_HOSTS].filter((h) => !h.includes("/"));
 
-// one combined pattern for "this src points at a known ad host", built once at startup
-const AD_HOST_ALT = AD_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|");
+// one combined pattern for "this src points at a blocked host", built once at startup
+const AD_HOST_ALT = BLOCK_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|");
 const AD_HOST_MATCH = "(?:https?:)?//(?:[a-z0-9-]+\\.)*(?:" + AD_HOST_ALT + ")(?=[/\"'?#)\\s<>]|$)";
 const AD_SCRIPT_RE = new RegExp("<script\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*>\\s*<\\/script\\s*>", "gi");
 const AD_IFRAME_RE = new RegExp("<iframe\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*>\\s*<\\/iframe\\s*>", "gi");
 const AD_IMG_RE = new RegExp("<img\\b[^>]*\\bsrc\\s*=\\s*([\"'])" + AD_HOST_MATCH + "[^\"']*\\1[^>]*\\/?>", "gi");
 
-// strip known ad-network <script>/<iframe>/<img> embeds and block pop-up/pop-under windows.
-// proxyPrefix (e.g. "/px/1games.io"), when given, also patches fetch()/XHR so that a script
-// on the proxied page asking for a root-relative path like "/api/x" (which would otherwise
-// silently hit our own site's root instead of the proxied site) gets routed back through the
-// proxy instead.
+// Runs first thing inside every proxied / pasted game page. Ad scripts that get added *after*
+// the page loads (very common: a loader script injects the real ad SDK) are caught here: any
+// script/iframe/img pointed at a blocked host, and any fetch/XHR/beacon to one, just fails — the
+// same thing a normal browser ad blocker does, so games that cope with ad blockers keep working.
+const RUNTIME_GUARD =
+  "try{var AD=new RegExp(" + JSON.stringify("^(?:https?:)?//(?:[a-z0-9-]+\\.)*(?:" + AD_HOST_ALT + ")(?:[/:?#]|$)") + ",'i');" +
+  "var bad=function(u){try{return typeof u==='string'?AD.test(u):(u&&typeof u.href==='string'?AD.test(u.href):false);}catch(e){return false;}};" +
+  "var DEAD='https://ad-blocked.invalid/';" +
+  "['HTMLScriptElement','HTMLIFrameElement','HTMLImageElement','HTMLSourceElement','HTMLLinkElement'].forEach(function(n){var C=window[n];if(!C)return;var key=n==='HTMLLinkElement'?'href':'src';var d=Object.getOwnPropertyDescriptor(C.prototype,key);if(!d||!d.set)return;" +
+  "Object.defineProperty(C.prototype,key,{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){d.set.call(this,bad(String(v))?(n==='HTMLIFrameElement'?'about:blank':DEAD):v);}});});" +
+  "var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(k,v){if(typeof k==='string'&&/^(src|href)$/i.test(k)&&bad(String(v)))v=this.tagName==='IFRAME'?'about:blank':DEAD;return sa.call(this,k,v);};" +
+  "var of=window.fetch;if(of)window.fetch=function(u,o){if(bad(typeof u==='string'?u:(u&&u.url)))return Promise.reject(new TypeError('Failed to fetch'));return of.apply(this,arguments);};" +
+  "var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){if(bad(String(u)))arguments[1]=DEAD;return xo.apply(this,arguments);};" +
+  "if(navigator.sendBeacon){var sb=navigator.sendBeacon.bind(navigator);navigator.sendBeacon=function(u,d){return bad(String(u))?true:sb(u,d);};}" +
+  "}catch(e){}";
+
+// what /api/adscan looks for in a game page: plain indexOf on the lowercased text (fast, and no
+// regex backtracking risk on a big page); a hit only counts at a hostname boundary
+function findHosts(lower, list) {
+  const out = [];
+  for (const h of list) {
+    let i = lower.indexOf(h);
+    while (i !== -1) {
+      const before = i === 0 ? "/" : lower[i - 1];
+      const after = lower[i + h.length] || "/";
+      if (/[./"'\s=(`]/.test(before) && !/[a-z0-9-]/.test(after)) { out.push(h); break; }
+      i = lower.indexOf(h, i + 1);
+    }
+  }
+  return out;
+}
+
+// strip known ad/tracker <script>/<iframe>/<img> embeds, add the runtime guard, and block
+// pop-up/pop-under windows. proxyPrefix (e.g. "/px/1games.io"), when given, also patches
+// fetch()/XHR so a root-relative request like "/api/x" from the proxied page goes back through
+// the proxy instead of silently hitting our own site's root.
 function stripAds(text, proxyPrefix) {
   text = text.replace(AD_SCRIPT_RE, "");
   text = text.replace(AD_IFRAME_RE, "");
@@ -78,7 +128,7 @@ function stripAds(text, proxyPrefix) {
       "var px_fetch=window.fetch;if(px_fetch)window.fetch=function(u,o){try{if(typeof u==='string')u=px_fix(u);else if(u&&typeof u.url==='string')u=new Request(px_fix(u.url),u);}catch(e){}return px_fetch.call(this,u,o);};" +
       "}catch(e){}"
     : "";
-  const guard = "<script>(function(){" + popupGuard + fixGuard + "})();</script>";
+  const guard = "<script>(function(){" + popupGuard + RUNTIME_GUARD + fixGuard + "})();</script>";
   if (/<head[^>]*>/i.test(text)) text = text.replace(/<head[^>]*>/i, (m) => m + guard);
   else if (/<html[^>]*>/i.test(text)) text = text.replace(/<html[^>]*>/i, (m) => m + guard);
   else text = guard + text;
@@ -391,6 +441,37 @@ async function api(request, env, url) {
     if (!/^[a-f0-9]{16}$/.test(id)) return json({ error: "Bad id" }, 400);
     await env.SITE.delete("img:" + id);
     return json({ ok: true });
+  }
+  // ---- ad scan: fetch one game page (plus up to 2 frames it embeds) and list ad / tracker hosts ----
+  if (path === "/api/adscan" && method === "POST") {
+    let b; try { b = await request.json(); } catch { return json({ error: "Bad data" }, 400); }
+    const start = str(b.url, 2000).trim();
+    if (!SAFE_URL.test(start)) return json({ error: "Bad URL" }, 400);
+    const grab = async (u) => {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 8000);
+      try {
+        const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", accept: "text/html,*/*" }, redirect: "follow", signal: ac.signal });
+        const ct = (r.headers.get("content-type") || "").toLowerCase();
+        if (!/html|javascript|text\/plain/.test(ct)) return { status: r.status, url: r.url || u, text: "" };
+        // read at most ~1.5 MB
+        const reader = r.body.getReader(); const dec = new TextDecoder(); let text = "", n = 0;
+        while (n < 1.5e6) { const { done, value } = await reader.read(); if (done) break; n += value.length; text += dec.decode(value, { stream: true }); }
+        try { reader.cancel(); } catch {}
+        return { status: r.status, url: r.url || u, text };
+      } finally { clearTimeout(t); }
+    };
+    let main;
+    try { main = await grab(start); } catch (e) { return json({ ok: false, error: e.name === "AbortError" ? "Timed out" : "Couldn't reach it" }); }
+    const ads = new Set(), trackers = new Set();
+    const scan = (text) => { const l = text.toLowerCase(); findHosts(l, AD_HOSTS).forEach((h) => ads.add(h)); findHosts(l, TRACKER_HOSTS).forEach((h) => trackers.add(h)); };
+    scan(main.text);
+    // games are often an iframe of another page; peek one level in (max 2 frames)
+    const frames = [...main.text.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((m) => { try { return new URL(m[1], main.url).href; } catch { return ""; } })
+      .filter((u) => /^https?:/i.test(u) && !findHosts(u.toLowerCase(), BLOCK_HOSTS).length).slice(0, 2);
+    for (const f of frames) { try { scan((await grab(f)).text); } catch {} }
+    const hash = [...(await sha(main.text))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
+    return json({ ok: main.status < 400, status: main.status, ads: [...ads], trackers: [...trackers], frames, hash });
   }
   if (path === "/api/reports" && method === "GET") {
     const out = [];

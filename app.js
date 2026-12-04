@@ -94,6 +94,12 @@ function player(it) {
   if (!direct) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
   const proxiable = !it.html && canProxy(direct);
   const cur = () => (proxiable && it.proxy ? viaProxy(direct) : direct);
+  // a proxied game runs on our own address, so it could read what this tab has stored.
+  // forget the editor password before loading one, and remember that one ran (see route()).
+  if (proxiable && it.proxy) {
+    try { sessionStorage.removeItem("adless_admin_pw"); sessionStorage.removeItem("adless_admin_last"); } catch {}
+    window.__pxUsed = true;
+  }
   const proxySandbox = "allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads";
   const f = h("iframe", { src: cur(), ...(it.html ? { sandbox: "allow-scripts allow-pointer-lock allow-popups allow-forms allow-modals allow-downloads" } : (proxiable && it.proxy ? { sandbox: proxySandbox } : {})), allow: "fullscreen; gamepad; autoplay; clipboard-write", allowfullscreen: "", referrerpolicy: "no-referrer", title: it.title });
   return h("div", { class: "player" }, f,
@@ -231,6 +237,9 @@ function route() {
   document.getElementById("nav").classList.remove("open");
   let el, title = "Adless Games (Reborn)";
   if (path === "/admin") {
+    // after a proxied game has run in this tab, open the editor in a completely fresh page so
+    // nothing the game's scripts may have changed in this page can touch the editor
+    if (window.__pxUsed) { location.reload(); return; }
     app.replaceChildren(h("p", { class: "empty" }, "Loading editor…"));
     const go = () => window.renderAdmin(app);
     if (window.renderAdmin) go();

@@ -91,19 +91,35 @@ const pages = {
   },
   allGames(genre) {
     const games = SITE.items.filter((i) => i.type === "game");
+    const gs = (g) => g.genres || [];
     const grid = h("div", { class: "ggrid tight" });
     const cnt = h("p", { class: "gcount" });
+    const head = h("h1", { class: "gh" });
     const f = h("input", { class: "filter", type: "search", placeholder: "Filter games…", "aria-label": "Filter games" });
+    // text genre picker under the filter box; only genres that actually have games, with counts
+    const pills = h("div", { class: "pills", role: "group", "aria-label": "Genre" });
+    const withGames = SITE.genres.filter((x) => games.some((g) => gs(g).includes(x)));
+    const pick = (x) => {
+      genre = x || undefined;
+      history.replaceState(null, "", genre ? "/all-games/genres/" + slug(genre) + "/" : "/all-games/");
+      draw();
+    };
+    const drawPills = () => pills.replaceChildren(
+      h("button", { type: "button", class: "pill" + (!genre ? " on" : ""), "aria-pressed": String(!genre), onclick: () => pick(null) }, `All (${games.length})`),
+      ...withGames.map((x) => h("button", { type: "button", class: "pill" + (genre === x ? " on" : ""), "aria-pressed": String(genre === x), onclick: () => pick(x) },
+        `${x} (${games.filter((g) => gs(g).includes(x)).length})`)));
     const draw = () => {
       const v = f.value.trim().toLowerCase();
-      const list = games.filter((g) => (!genre || g.genres.includes(genre)) && g.title.toLowerCase().includes(v));
-      const tot = games.filter((g) => !genre || g.genres.includes(genre)).length;
-      cnt.textContent = v ? `${list.length} of ${tot} games` : `${tot} game${tot === 1 ? "" : "s"}`;
+      const inGenre = games.filter((g) => !genre || gs(g).includes(genre));
+      const list = inGenre.filter((g) => g.title.toLowerCase().includes(v));
+      head.textContent = genre || "ALL GAMES";
+      cnt.textContent = v ? `${list.length} of ${inGenre.length} games` : `${inGenre.length} game${inGenre.length === 1 ? "" : "s"}`;
       grid.replaceChildren(...(list.length ? list.map(tileFor) : [h("p", { class: "empty" }, "No games found.")]));
+      drawPills();
     };
     f.addEventListener("input", draw);
     draw();
-    return h("div", {}, h("h1", { class: "gh" }, genre || "ALL GAMES"), cnt, f, grid);
+    return h("div", {}, head, cnt, f, withGames.length ? pills : null, grid);
   },
   genres() {
     const tile = (label, href, img) => h("a", { class: "gtile", href, title: label, "aria-label": label },

@@ -196,6 +196,8 @@ async function authed(request, env) {
 
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 
+const spaces = (u) => u.replace(/\s/g, "%20");
+
 function clean(body) {
   if (!body || typeof body !== "object") throw new Error("Bad data");
   const out = { genres: [], items: [], updates: [], credits: [] };
@@ -206,9 +208,10 @@ function clean(body) {
     const slug = str(it.slug, 120).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
     if (!slug || seen.has(type + "/" + slug)) continue;
     seen.add(type + "/" + slug);
-    const url = str(it.url, 2000).trim();
-    const img = str(it.img, 2000).trim();
-    if (url && !SAFE_URL.test(url)) throw new Error(`"${slug}": game URL must start with http(s)://`);
+    // spaces are common in copied links (".../bfdia 5b/index.html"); they just mean %20, so fix them instead of refusing
+    const url = spaces(str(it.url, 2000).trim());
+    const img = spaces(str(it.img, 2000).trim());
+    if (url && !SAFE_URL.test(url)) throw new Error(`"${slug}": game URL must start with http(s):// and can't contain quotes or < >`);
     if (img && !SAFE_IMG.test(img)) throw new Error(`"${slug}": bad picture URL`);
     out.items.push({
       id: str(it.id, 80) || `${type[0]}-${slug}`,
@@ -216,7 +219,7 @@ function clean(body) {
       title: str(it.title, 200) || slug,
       url, img, html: it.html === true, proxy: it.proxy === true,
       episodes: (Array.isArray(it.episodes) ? it.episodes : []).slice(0, 600).map((e) => {
-        const u = str(e && e.url, 2000).trim();
+        const u = spaces(str(e && e.url, 2000).trim());
         if (u && !SAFE_URL.test(u)) throw new Error(`"${slug}": episode link must start with http(s)://`);
         return { season: str(e && e.season, 60), title: str(e && e.title, 160), url: u };
       }).filter((e) => e.url),

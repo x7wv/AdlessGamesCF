@@ -321,7 +321,7 @@ window.renderAdmin = function (root) {
           if (!line.trim()) continue;
           const parts = line.split("|").map((x) => x.trim());
           if (parts.length < 2) { bad.push(line); continue; }
-          const title = parts[0], u = parts[1], img = parts[2] || "";
+          const title = parts[0], u = parts[1].replace(/\s/g, "%20"), img = (parts[2] || "").replace(/\s/g, "%20");
           const genre = parts[3] && data.genres.includes(parts[3]) ? parts[3] : "";
           if (!title || !/^https?:\/\//i.test(u)) { bad.push(line); continue; }
           const s = slugify(title);

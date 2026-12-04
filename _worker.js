@@ -196,6 +196,7 @@ async function authed(request, env) {
 
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 
+const REPORT_REASONS = ["wont-load", "black-screen", "laggy", "blocked", "controls", "other"];
 const spaces = (u) => u.replace(/\s/g, "%20");
 
 function clean(body) {
@@ -305,6 +306,40 @@ async function api(request, env, url) {
     });
   }
 
+  // ---- "this game doesn't work" reports (public, no password) ----
+  if (path === "/api/report" && method === "POST") {
+    if (!env.SITE) return json({ error: "Reports aren't set up on the server yet." }, 503);
+    const raw = await request.text();
+    if (raw.length > 2000) return json({ error: "Too long" }, 413);
+    let b; try { b = JSON.parse(raw); } catch { return json({ error: "Bad data" }, 400); }
+    const type = str(b.type, 10), slug = str(b.slug, 120);
+    const reason = REPORT_REASONS.includes(b.reason) ? b.reason : "";
+    const note = str(b.note, 200).replace(/[\u0000-\u001f]/g, " ").trim();
+    const ep = str(b.ep, 80).replace(/[\u0000-\u001f]/g, " ").trim();
+    if (!reason) return json({ error: "Pick what's wrong" }, 400);
+    const site = await loadSite(env, request);
+    if (!(site.items || []).some((x) => x.type === type && x.slug === slug)) return json({ error: "Unknown game" }, 404);
+    // who's asking, as a short hash (the raw IP is never stored)
+    const ip = request.headers.get("cf-connecting-ip") || "?";
+    const who = [...(await sha("adless-report:" + ip))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
+    const rlKey = "rl:" + who;
+    const n = +((await env.SITE.get(rlKey)) || 0);
+    if (n >= 20) return json({ error: "You've sent a lot of reports. Try again in an hour." }, 429);
+    await env.SITE.put(rlKey, String(n + 1), { expirationTtl: 3600 });
+    // the same person reporting the same game again within 6 hours only counts once
+    const dKey = "rd:" + who + ":" + type + "-" + slug;
+    if (await env.SITE.get(dKey)) return json({ ok: true });
+    await env.SITE.put(dKey, "1", { expirationTtl: 21600 });
+    const at = Date.now();
+    const id = "rep:" + type + "-" + slug + ":" + at.toString(36) + "-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+    // KV metadata is capped at 1024 bytes, so trim the note if fancy characters push it over
+    const meta = { t: type, s: slug, r: reason, n: note, e: ep, at };
+    while (new TextEncoder().encode(JSON.stringify(meta)).length > 1000 && meta.n) meta.n = meta.n.slice(0, -10);
+    if (new TextEncoder().encode(JSON.stringify(meta)).length > 1000) meta.e = "";
+    await env.SITE.put(id, "", { expirationTtl: 60 * 86400, metadata: meta });
+    return json({ ok: true });
+  }
+
   // everything below needs the password
   if (!(await authed(request, env))) {
     await new Promise((r) => setTimeout(r, 700));
@@ -356,6 +391,23 @@ async function api(request, env, url) {
     if (!/^[a-f0-9]{16}$/.test(id)) return json({ error: "Bad id" }, 400);
     await env.SITE.delete("img:" + id);
     return json({ ok: true });
+  }
+  if (path === "/api/reports" && method === "GET") {
+    const out = [];
+    let cursor;
+    for (let page = 0; page < 10; page++) {
+      const l = await env.SITE.list({ prefix: "rep:", cursor });
+      for (const k of l.keys) { const m = k.metadata || {}; out.push({ key: k.name, type: m.t, slug: m.s, reason: m.r, note: m.n || "", ep: m.e || "", at: m.at || 0 }); }
+      if (l.list_complete) break;
+      cursor = l.cursor;
+    }
+    return json(out.sort((a, b) => b.at - a.at));
+  }
+  if (path === "/api/reports" && method === "DELETE") {
+    let b; try { b = await request.json(); } catch { return json({ error: "Bad data" }, 400); }
+    const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k) => typeof k === "string" && k.startsWith("rep:") && k.length < 300).slice(0, 500);
+    await Promise.all(keys.map((k) => env.SITE.delete(k)));
+    return json({ ok: true, deleted: keys.length });
   }
   return json({ error: "Not found" }, 404);
 }

@@ -49,6 +49,46 @@ const embed = (u) => {
 const canProxy = (u) => { try { const x = new URL(u); return x.protocol === "https:" && !/(^|\.)(drive\.google\.com|youtube\.com|youtu\.be)$/.test(x.hostname); } catch { return false; } };
 const viaProxy = (u) => { const x = new URL(u); return "/px/" + x.hostname + x.pathname + x.search; };
 
+// "Doesn't work?" button + little form under the player
+const REASONS = [["wont-load", "Won't load"], ["black-screen", "Black / white screen"], ["laggy", "Super laggy"], ["blocked", "Blocked at my school"], ["controls", "Controls don't work"], ["other", "Something else"]];
+function reportBtn(it) {
+  const key = "adless_rep_" + it.type + "-" + it.slug;
+  let recent = false;
+  try { recent = Date.now() - +(localStorage.getItem(key) || 0) < 6 * 3600e3; } catch {}
+  const b = h("button", { class: "btn rep", type: "button" }, recent ? "Reported ✓" : "Doesn't work?");
+  if (recent) b.disabled = true;
+  b.addEventListener("click", () => {
+    const old = b.parentNode.parentNode.querySelector(".repbox");
+    if (old) { old.remove(); return; }
+    let reason = "";
+    const msg = h("p", { class: "repmsg" });
+    const send = h("button", { class: "btn", type: "button", disabled: true }, "Send report");
+    const opts = h("div", { class: "pills", role: "radiogroup", "aria-label": "What's wrong?" }, REASONS.map(([v, label]) =>
+      h("button", { type: "button", class: "pill", role: "radio", "aria-checked": "false", onclick: (e) => {
+        reason = v; send.disabled = false;
+        opts.querySelectorAll(".pill").forEach((p) => { p.classList.toggle("on", p === e.currentTarget); p.setAttribute("aria-checked", String(p === e.currentTarget)); });
+      } }, label)));
+    const note = h("input", { class: "filter", maxlength: "200", placeholder: "Anything else? (optional)", "aria-label": "Extra details" });
+    const box = h("div", { class: "repbox" }, h("p", { class: "lead" }, "What's wrong with " + it.title + "?"), opts, note,
+      h("div", { class: "bar" }, send, h("button", { class: "btn", type: "button", onclick: () => box.remove() }, "Cancel")), msg);
+    send.addEventListener("click", async () => {
+      send.disabled = true; msg.textContent = "Sending…";
+      try {
+        const r = await fetch("/api/report", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ type: it.type, slug: it.slug, reason, note: note.value, ep: it.ep || "" }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Couldn't send it. Try again later.");
+        try { localStorage.setItem(key, String(Date.now())); } catch {}
+        box.replaceChildren(h("p", { class: "lead" }, "Thanks! We'll take a look."));
+        b.textContent = "Reported ✓"; b.disabled = true;
+        setTimeout(() => box.remove(), 4000);
+      } catch (e) { msg.textContent = e.message; send.disabled = false; }
+    });
+    b.parentNode.after(box);
+  });
+  return b;
+}
+
 function player(it) {
   const direct = it.html ? "/api/game/" + it.type + "-" + it.slug : embed(it.url);
   if (!direct) return h("p", { class: "empty" }, "This one isn't set up yet. Check back soon.");
@@ -71,7 +111,8 @@ function player(it) {
         fr.setAttribute("allowfullscreen", "");
         fr.style.cssText = "border:0;width:100%;height:100%";
         d.body.append(fr);
-      } }, "Open in about:blank")));
+      } }, "Open in about:blank"),
+      reportBtn(it)));
 }
 
 const pages = {
@@ -164,7 +205,7 @@ const pages = {
     const draw = () => {
       const e = eps[cur];
       label.textContent = (e.season ? e.season + " · " : "") + (e.title || "Episode " + (cur + 1));
-      holder.replaceChildren(player({ ...it, url: e.url, html: false, title: it.title + " " + (e.title || "") }),
+      holder.replaceChildren(player({ ...it, url: e.url, html: false, title: it.title + " " + (e.title || ""), ep: (e.season ? e.season + " · " : "") + (e.title || "Episode " + (cur + 1)) }),
         h("div", { class: "btnrow", style: "max-width:420px;margin:18px auto 0" },
           cur > 0 ? h("button", { class: "btn", onclick: () => go(cur - 1) }, "‹ Previous") : null,
           cur < eps.length - 1 ? h("button", { class: "btn", onclick: () => go(cur + 1) }, "Next ›") : null));

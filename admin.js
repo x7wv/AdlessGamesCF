@@ -56,6 +56,7 @@ window.renderAdmin = function (root) {
   .ad .row>*{flex:1;min-width:140px;width:auto}
   .ad .b{background:#ebe0d7;color:#1c1c1c;border:0;padding:9px 18px;font:600 14px Poppins,sans-serif;cursor:pointer;flex:none;width:auto;min-width:0}
   .ad .b.g{background:#222;color:#fff;border:1px solid #555}
+  .ad a.b{text-decoration:none;display:inline-block}
   .ad .b.r{background:#5a1d1d;color:#fff}
   .ad .item{display:flex;gap:12px;align-items:center;border-bottom:1px solid #222;padding:8px 4px}
   .ad .item .th{width:64px;height:40px;background:#222 center/cover;flex:none}
@@ -423,9 +424,56 @@ window.renderAdmin = function (root) {
       h("button", { class: "b", onclick: () => file.click() }, "Upload pictures"), file, msg, grid];
   }
 
+  let reports = null;   // loaded from the server when the Reports tab is opened
+  const REASON_LABEL = { "wont-load": "Won't load", "black-screen": "Black/white screen", laggy: "Laggy", blocked: "Blocked at school", controls: "Controls broken", other: "Other" };
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
+  function reportsTab() {
+    const wrap = h("div", {});
+    const msg = h("p", { class: "msg" });
+    const dismiss = async (keys, label) => {
+      if (!confirm("Dismiss " + keys.length + " report" + (keys.length === 1 ? "" : "s") + (label ? " for " + label : "") + "?")) return;
+      try {
+        for (let i = 0; i < keys.length; i += 400) await call("/api/reports", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ keys: keys.slice(i, i + 400) }) });
+        const gone = new Set(keys); reports = reports.filter((r) => !gone.has(r.key)); draw(); show();
+      } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+    };
+    const draw = () => {
+      if (!reports) { wrap.replaceChildren(h("p", { class: "hint" }, "Loading reports…")); return; }
+      if (!reports.length) { wrap.replaceChildren(h("p", { class: "hint" }, "No reports. Everything's working (or nobody's said otherwise).")); return; }
+      const groups = new Map();
+      for (const r of reports) { const k = r.type + "|" + r.slug; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+      const rows = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || b[1][0].at - a[1][0].at).map(([k, list]) => {
+        const it = data.items.find((x) => keyOf(x) === k);
+        const counts = {};
+        list.forEach((r) => { counts[r.reason] = (counts[r.reason] || 0) + 1; });
+        const notes = list.filter((r) => r.note || r.ep);
+        const name = it ? it.title : list[0].slug + " (deleted)";
+        return h("div", { class: "item", style: "align-items:flex-start" },
+          h("div", { style: "flex:1;min-width:0" },
+            h("b", {}, name), h("span", { class: "hint", style: "margin-left:8px" }, (window.SEC[list[0].type] || ["?"])[0] + " · " + list.length + " report" + (list.length === 1 ? "" : "s") + " · last " + ago(list[0].at)
+              + (it && it.proxy ? " · proxy on" : "") + (it && !it.url && !it.html && !(it.episodes || []).length ? " · no link!" : "")),
+            h("div", { class: "hint" }, Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([r, n]) => (REASON_LABEL[r] || r) + (n > 1 ? " ×" + n : "")).join(" · ")),
+            notes.length ? h("ul", { style: "margin:6px 0 0;padding-left:18px;color:#ccc;font-size:13px" },
+              notes.slice(0, 8).map((r) => h("li", {}, (r.ep ? "[" + r.ep + "] " : "") + (r.note || "(no note)") + " — " + ago(r.at)))) : null),
+          h("div", { class: "row", style: "flex:none;gap:6px" },
+            it ? h("a", { class: "b g", href: window.itemPath(it), target: "_blank", rel: "noopener" }, "Open") : null,
+            it ? h("button", { class: "b g", onclick: () => editItem(it, false) }, "Edit") : null,
+            h("button", { class: "b r", onclick: () => dismiss(list.map((r) => r.key), name) }, "Dismiss")));
+      });
+      wrap.replaceChildren(...rows);
+    };
+    if (!reports) call("/api/reports").then((r) => { reports = r; draw(); show(); }).catch((e) => { msg.className = "msg err"; msg.textContent = e.message; reports = []; draw(); });
+    draw();
+    return [h("p", {}, "When someone hits \"Doesn't work?\" under a game, it shows up here, grouped by game with the most-reported first. Fix the game (new link, turn the proxy on, etc.), then Dismiss. Reports clear themselves after 60 days."),
+      h("div", { class: "row", style: "margin:8px 0" },
+        h("button", { class: "b g", onclick: () => { reports = null; show(); } }, "Refresh"),
+        reports && reports.length ? h("button", { class: "b r", onclick: () => dismiss(reports.map((r) => r.key)) }, "Dismiss all") : null),
+      msg, wrap];
+  }
+
   function show() {
     const msg = h("span", { class: "msg" }, dirty ? "Unsaved changes" : "");
-    const tabs = { items: ["Games & more", itemsTab], bulk: ["Bulk add links", bulkTab], genres: ["Genres", genresTab], updates: ["Updates", updatesTab], credits: ["Credits & links", creditsTab], pics: ["Pictures", picturesTab] };
+    const tabs = { items: ["Games & more", itemsTab], bulk: ["Bulk add links", bulkTab], genres: ["Genres", genresTab], updates: ["Updates", updatesTab], credits: ["Credits & links", creditsTab], pics: ["Pictures", picturesTab], reports: ["Reports" + (reports && reports.length ? " (" + reports.length + ")" : ""), reportsTab] };
     mount(
       h("h1", {}, "Editor"),
       h("div", { class: "save" }, msg, h("button", { class: "b", onclick: () => save(msg) }, "Save"), h("button", { class: "b g", onclick: () => { try { sessionStorage.removeItem(KEY); } catch {} pw = ""; login(); } }, "Log out"), h("a", { class: "b g", href: "/", style: "text-decoration:none" }, "View site")),

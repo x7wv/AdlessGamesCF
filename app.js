@@ -42,6 +42,10 @@ const btn = (label, href, ext) => h("a", { class: "btn", href, ...(ext ? { targe
 // Google Drive share links -> embeddable player links
 const embed = (u) => {
   if (!u) return u;
+  // gn-math game pages wrap the game in their own pink header bar. gnmap.js knows the address of
+  // the bare game for each id, so load that instead (falls back to the normal page if an id is new).
+  const gm = u.match(/^https:\/\/gn-math\.dev\/games\.html\?id=(\d+)\s*$/);
+  if (gm && window.GNMAP && window.GNMAP[gm[1]]) return "https://gn-math.dev/s/" + window.GNP + window.GNMAP[gm[1]] + "/?__gn_view=1";
   let m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([\w-]+)/);
   return m ? "https://drive.google.com/file/d/" + m[1] + "/preview" : u;
 };

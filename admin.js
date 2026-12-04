@@ -221,8 +221,8 @@ window.renderAdmin = function (root) {
     const allVisSelected = visKeys.length > 0 && visKeys.every((k) => selected.has(k));
     const selCount = visKeys.filter((k) => selected.has(k)).length;
     const setProxyForSelected = (on) => {
-      const targets = list.filter((i) => selected.has(keyOf(i)) && (on ? i.url : true));
-      if (!targets.length) { alert(selCount ? "None of the selected entries can be proxied (they need a link)." : "Select some entries first (or check \"select all visible\" below)."); return; }
+      const targets = list.filter((i) => selected.has(keyOf(i)) && (on ? (i.url || i.html) : true));
+      if (!targets.length) { alert(selCount ? "None of the selected entries can be proxied (they need a link, or pasted HTML plus a host in the extra-hosts box)." : "Select some entries first (or check \"select all visible\" below)."); return; }
       if (!confirm("Turn the proxy " + (on ? "ON" : "OFF") + " for " + targets.length + " selected entr" + (targets.length === 1 ? "y" : "ies") + "?")) return;
       targets.forEach((i) => { i.proxy = on; });
       mark(); show();

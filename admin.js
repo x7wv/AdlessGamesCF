@@ -290,7 +290,7 @@ window.renderAdmin = function (root) {
     return [h("p", {}, "Paste one per line as ", h("b", {}, "Title | link"), " or ", h("b", {}, "Title | link | picture"), ". Titles that already exist get their link (and picture, if given) updated; new titles get added. Press the Save button at the top afterwards."),
       h("label", {}, "Type"), t, h("label", {}, "List"), ta,
       h("div", { style: "margin-top:12px" }, h("button", { class: "b", onclick: () => {
-        let upd = 0, add = 0, bad = [];
+        let add = 0, bad = [], skipped = [];
         for (const line of ta.value.split("\n")) {
           if (!line.trim()) continue;
           const parts = line.split("|").map((x) => x.trim());
@@ -298,14 +298,17 @@ window.renderAdmin = function (root) {
           const title = parts[0], u = parts[1], img = parts[2] || "";
           if (!title || !/^https?:\/\//i.test(u)) { bad.push(line); continue; }
           const s = slugify(title);
+          // never touch an existing entry here, even if its slug or title happens to collide —
+          // this box is for adding new ones only
           const ex = data.items.find((x) => x.type === t.value && (x.slug === s || x.title.toLowerCase() === title.toLowerCase()));
-          if (ex) { ex.url = u; if (img) ex.img = img; upd++; }
-          else { data.items.push({ id: t.value[0] + "-" + s, type: t.value, slug: s, title, url: u, img, genres: [] }); add++; }
+          if (ex) { skipped.push(title); continue; }
+          data.items.push({ id: t.value[0] + "-" + s, type: t.value, slug: s, title, url: u, img, genres: [] }); add++;
         }
-        if (upd || add) mark();
+        if (add) mark();
         out.className = bad.length ? "msg err" : "msg good";
-        out.textContent = `${upd} updated, ${add} added.` + (bad.length ? ` ${bad.length} line(s) skipped (need "Title | https://link"): ${bad.slice(0, 3).join(" / ")}` : "");
-        if (upd || add) { ta.value = bad.join("\n"); }
+        out.textContent = `${add} added.` + (skipped.length ? ` ${skipped.length} left alone because something with that title/slug already exists: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? "…" : ""}.` : "")
+          + (bad.length ? ` ${bad.length} line(s) skipped (need "Title | https://link"): ${bad.slice(0, 3).join(" / ")}` : "");
+        if (add || skipped.length) { ta.value = bad.join("\n"); }
       } }, "Apply"), out)];
   }
 

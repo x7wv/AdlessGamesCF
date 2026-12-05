@@ -153,7 +153,9 @@ async function proxy(request, env, url) {
   if (!m) return new Response("Not found", { status: 404 });
   const host = m[1].toLowerCase();
   const hosts = await allowedHosts(env, request);
-  if (!hostAllowed(host, hosts)) return new Response("That host isn't set up for the proxy.", { status: 403 });
+  // truffled.lol cover pictures always go through (see picUrl in app.js), even if no truffled game is proxied
+  const coverPic = host === "truffled.lol" && /^\/png\//.test(m[2] || "");
+  if (!coverPic && !hostAllowed(host, hosts)) return new Response("That host isn't set up for the proxy.", { status: 403 });
 
   const target = "https://" + host + (m[2] || "/") + url.search;
   const hdr = new Headers();
@@ -166,10 +168,29 @@ async function proxy(request, env, url) {
   try { up = await fetch(target, { method, headers: hdr, body, redirect: "manual" }); }
   catch (e) { return new Response("Couldn't reach " + host, { status: 502 }); }
 
+  // jsDelivr refuses files from some GitHub users ("User x is blocked"), which silently breaks every game
+  // that loads its emulator from them. Fetch the same file straight from GitHub instead, and give it the
+  // file type jsDelivr would have (GitHub serves everything as plain text, which browsers won't run).
+  let forcedType = "";
+  if (up.status === 403 && host === "cdn.jsdelivr.net" && method === "GET") {
+    const g = (m[2] || "").match(/^\/gh\/([^/@]+)\/([^/@]+)(?:@([^/]+))?\/(.+)$/);
+    if (g) {
+      try {
+        const r2 = await fetch("https://raw.githubusercontent.com/" + g[1] + "/" + g[2] + "/" + (g[3] || "HEAD") + "/" + g[4], { headers: hdr, redirect: "follow" });
+        if (r2.ok) {
+          up = r2;
+          const ext = (g[4].split("?")[0].match(/\.([a-z0-9]+)$/i) || [])[1] || "";
+          forcedType = ({ js: "text/javascript", mjs: "text/javascript", json: "application/json", html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", css: "text/css", wasm: "application/wasm", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", txt: "text/plain" })[ext.toLowerCase()] || "application/octet-stream";
+        }
+      } catch {}
+    }
+  }
+
   const out = new Headers();
   for (const k of ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified", "cache-control", "content-disposition"]) {
     const v = up.headers.get(k); if (v) out.set(k, v);
   }
+  if (forcedType) out.set("content-type", forcedType);
   out.set("access-control-allow-origin", "*");
   out.set("cross-origin-resource-policy", "cross-origin");
   out.set("x-content-type-options", "nosniff");
@@ -184,7 +205,7 @@ async function proxy(request, env, url) {
     } catch { return new Response("Bad redirect", { status: 502 }); }
   }
 
-  const ctype = (up.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const ctype = (out.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const isHtml = ctype === "text/html" || ctype === "application/xhtml+xml";
   if (isHtml) out.set("content-security-policy", SANDBOX);
   if (!TEXTY.test(ctype) || request.method === "HEAD") {

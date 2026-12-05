@@ -31,12 +31,14 @@ const linkify = (t) => {
   out.push(t.slice(last));
   return out;
 };
+// truffled.lol is blocked on a lot of school networks, so its cover pictures load through our own address
+const picUrl = (u) => { try { const x = new URL(u); return x.hostname === "truffled.lol" ? "/px/truffled.lol" + x.pathname + x.search : u; } catch { return u; } };
 const initials = (t) => t.replace(/[^A-Za-z ]/g, "").split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "★";
 const card = (it) => h("a", { class: "card", href: itemPath(it) },
-  h("div", { class: "pic", style: it.img ? `background-image:url("${it.img.replace(/"/g, "%22")}")` : null }, it.img ? "" : initials(it.title)),
+  h("div", { class: "pic", style: it.img ? `background-image:url("${picUrl(it.img).replace(/"/g, "%22")}")` : null }, it.img ? "" : initials(it.title)),
   h("div", { class: "t" }, it.title));
 const tileFor = (it) => h("a", { class: "gtile", href: itemPath(it), title: it.title, "aria-label": it.title },
-  it.img ? h("img", { src: it.img, alt: it.title, loading: "lazy", onerror: (e) => { e.target.replaceWith(h("span", {}, it.title)); } }) : h("span", {}, it.title));
+  it.img ? h("img", { src: picUrl(it.img), alt: it.title, loading: "lazy", onerror: (e) => { e.target.replaceWith(h("span", {}, it.title)); } }) : h("span", {}, it.title));
 const btn = (label, href, ext) => h("a", { class: "btn", href, ...(ext ? { target: "_blank", rel: "noopener" } : {}) }, label);
 
 // Google Drive share links -> embeddable player links
@@ -128,7 +130,19 @@ function player(it) {
   };
   document.addEventListener("keydown", forward, true);
   document.addEventListener("keyup", forward, true);
-  return h("div", { class: "player", onpointerdown: focusGame }, f,
+  // proxied games run on our address, so we can see when the proxy itself failed (its error text instead of a
+  // game) and offer to load the game straight from its own site.
+  const fb = h("div", { class: "repmsg", style: "display:none;margin:8px 0" }, "The proxy couldn't load this game. ",
+    h("button", { class: "btn", onclick: () => { fb.style.display = "none"; f.removeAttribute("sandbox"); f.src = direct; } }, "Try without the proxy"));
+  if (proxiable && it.proxy) {
+    f.addEventListener("load", () => {
+      try {
+        const d = f.contentDocument, t = ((d && d.body && d.body.innerText) || "").trim();
+        if (t.length < 400 && /isn't set up for the proxy|Couldn't reach|exceeded resource limits|Redirected to a host|Bad redirect|Error 1\d{3}|Bad gateway|Service Unavailable|^(404|not found)/i.test(t)) fb.style.display = "";
+      } catch {}
+    });
+  }
+  return h("div", { class: "player", onpointerdown: focusGame }, f, fb,
     h("div", { class: "bar" },
       h("button", { class: "btn", onclick: () => (f.requestFullscreen || f.webkitRequestFullscreen || (() => {})).call(f) }, "Fullscreen"),
       h("button", { class: "btn", onclick: () => {

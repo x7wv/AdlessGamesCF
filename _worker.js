@@ -328,7 +328,9 @@ async function api(request, env, url) {
   const method = request.method;
 
   if (path === "/api/site" && method === "GET") {
-    return json(await loadSite(env, request));
+    // visitors may see data up to a minute old; the admin editor asks with ?fresh=1 and always gets the live copy
+    const fresh = url.searchParams.has("fresh");
+    return json(await loadSite(env, request), 200, fresh ? {} : { "cache-control": "public, max-age=30, stale-while-revalidate=600" });
   }
   if (path === "/api/login" && method === "POST") {
     if (!env.ADMIN_PASSWORD) return json({ error: "ADMIN_PASSWORD is not set on the server yet." }, 503);
@@ -549,6 +551,13 @@ export default {
     // single-page-app fallback: unknown paths without a file extension get the app shell
     if (res.status === 404 && request.method === "GET" && !/\.[a-z0-9]{2,5}$/i.test(url.pathname)) {
       res = await env.ASSETS.fetch(new URL("/index.html", request.url));
+    }
+    // browser caching for static files (pictures keep a week, code a few minutes then refresh in the background)
+    if (res.status === 200 && request.method === "GET") {
+      const p = url.pathname;
+      const cc = /\.(png|jpe?g|gif|webp|svg|ico|woff2?)$/i.test(p) ? "public, max-age=604800"
+        : /\.(js|css)$/i.test(p) ? "public, max-age=300, stale-while-revalidate=86400" : null;
+      if (cc) { res = new Response(res.body, res); res.headers.set("cache-control", cc); }
     }
     return res;
   },

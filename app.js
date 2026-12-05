@@ -38,7 +38,7 @@ const card = (it) => h("a", { class: "card", href: itemPath(it) },
   h("div", { class: "pic", style: it.img ? `background-image:url("${picUrl(it.img).replace(/"/g, "%22")}")` : null }, it.img ? "" : initials(it.title)),
   h("div", { class: "t" }, it.title));
 const tileFor = (it) => h("a", { class: "gtile", href: itemPath(it), title: it.title, "aria-label": it.title },
-  it.img ? h("img", { src: picUrl(it.img), alt: it.title, loading: "lazy", onerror: (e) => { e.target.replaceWith(h("span", {}, it.title)); } }) : h("span", {}, it.title));
+  it.img ? h("img", { src: picUrl(it.img), alt: it.title, loading: "lazy", decoding: "async", onerror: (e) => { e.target.replaceWith(h("span", {}, it.title)); } }) : h("span", {}, it.title));
 const btn = (label, href, ext) => h("a", { class: "btn", href, ...(ext ? { target: "_blank", rel: "noopener" } : {}) }, label);
 
 // Google Drive share links -> embeddable player links
@@ -161,10 +161,46 @@ function player(it) {
       reportBtn(it)));
 }
 
+// Random game picker: a cover that keeps switching between games, and a button that opens one at random
+const randomPicker = () => {
+  const pool = SITE.items.filter((i) => i.type === "game" && i.img);
+  if (!pool.length) return null;
+  const rnd = (not) => { let g; for (let n = 0; n < 8; n++) { g = pool[Math.floor(Math.random() * pool.length)]; if (g !== not) break; } return g; };
+  let cur = rnd(), spinning = false, timer = 0;
+  const img = h("img", { class: "rimg", alt: "", decoding: "async" });
+  const name = h("div", { class: "rname" });
+  const frame = h("div", { class: "rframe" }, img);
+  const show = (g) => { cur = g; img.src = picUrl(g.img); name.textContent = g.title; };
+  img.onerror = () => { if (!spinning) show(rnd(cur)); };
+  const preload = (g) => { const p = new Image(); p.src = picUrl(g.img); };
+  const go = () => {
+    if (spinning) return;
+    spinning = true; clearInterval(timer); frame.classList.add("spin");
+    const final = rnd(cur); let n = 0;
+    const tick = () => {
+      n++;
+      if (n >= 14) { show(final); frame.classList.remove("spin"); setTimeout(() => { history.pushState(null, "", itemPath(final)); route(); window.scrollTo(0, 0); }, 450); return; }
+      show(rnd(cur)); setTimeout(tick, 60 + n * 14);
+    };
+    tick();
+  };
+  const el = h("div", { class: "rpick" }, frame, name,
+    h("button", { type: "button", class: "btn rbtn", onclick: go }, "🎲 Play a random game"));
+  show(cur);
+  let nxt = rnd(cur); preload(nxt);
+  timer = setInterval(() => {
+    if (!el.isConnected) { clearInterval(timer); return; }
+    if (spinning || document.hidden) return;
+    show(nxt); nxt = rnd(cur); preload(nxt);
+  }, 1800);
+  return el;
+};
+
 const pages = {
   home() {
     const latest = SITE.updates[0] ? trimDate(SITE.updates[0].date) : "";
     return h("div", { class: "hero" },
+      randomPicker(),
       h("h1", {}, "Welcome to", h("br"), "Adless"),
       h("p", { class: "lead", style: "margin-top:34px" }, "some games won't work report it", h("br"), "We used to have 100% adless games but now its like 90% and 10% :c"),
       h("p", { class: "lead", style: "margin:20px 0 90px" }, "when it happens Also I can't add roblox sry :("),
@@ -195,18 +231,34 @@ const pages = {
       h("button", { type: "button", class: "pill" + (!genre ? " on" : ""), "aria-pressed": String(!genre), onclick: () => pick(null) }, `All (${games.length})`),
       ...withGames.map((x) => h("button", { type: "button", class: "pill" + (genre === x ? " on" : ""), "aria-pressed": String(genre === x), onclick: () => pick(x) },
         `${x} (${games.filter((g) => gs(g).includes(x)).length})`)));
+    // draw the grid in batches so hundreds of covers don't all start loading at once
+    let io = null;
+    const fill = (list) => {
+      if (io) io.disconnect();
+      if (!list.length) { grid.replaceChildren(h("p", { class: "empty" }, "No games found.")); return; }
+      const STEP = 60; let i = 0;
+      grid.replaceChildren();
+      const next = () => {
+        grid.append(...list.slice(i, i + STEP).map(tileFor)); i += STEP;
+        if (io) io.disconnect();
+        if (i < list.length && io) io.observe(grid.lastElementChild);
+      };
+      if ("IntersectionObserver" in window) io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) next(); }, { rootMargin: "900px" });
+      next();
+      if (!io) while (i < list.length) next();
+    };
     const draw = () => {
       const v = f.value.trim().toLowerCase();
       const inGenre = games.filter((g) => !genre || gs(g).includes(genre));
       const list = inGenre.filter((g) => g.title.toLowerCase().includes(v));
       head.textContent = genre || "ALL GAMES";
       cnt.textContent = v ? `${list.length} of ${inGenre.length} games` : `${inGenre.length} game${inGenre.length === 1 ? "" : "s"}`;
-      grid.replaceChildren(...(list.length ? list.map(tileFor) : [h("p", { class: "empty" }, "No games found.")]));
+      fill(list);
       drawPills();
     };
     f.addEventListener("input", draw);
     draw();
-    return h("div", {}, head, cnt, f, withGames.length ? pills : null, grid);
+    return h("div", {}, genre ? null : randomPicker(), head, cnt, f, withGames.length ? pills : null, grid);
   },
   genres() {
     const tile = (label, href, img) => h("a", { class: "gtile", href, title: label, "aria-label": label },

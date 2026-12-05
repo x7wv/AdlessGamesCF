@@ -114,3 +114,12 @@ button.pill{background:none;font:inherit;font-size:14px;cursor:pointer;line-heig
 .repbox .filter{margin-top:12px}
 .repbox .bar{display:flex;gap:12px;justify-content:center;margin-top:12px}
 .repmsg{color:var(--mut);margin:10px 0 0;min-height:1em}
+
+.rpick{display:flex;flex-direction:column;align-items:center;gap:10px;margin:0 auto 34px}
+.rframe{width:220px;max-width:60vw;aspect-ratio:1;background:#111;overflow:hidden;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.35)}
+.rframe.spin{outline:3px solid var(--btn)}
+.rimg{width:100%;height:100%;object-fit:cover;display:block}
+.rname{font-weight:600;min-height:1.3em;max-width:90vw;text-align:center}
+.rbtn{width:260px;max-width:90vw}
+.gtile{content-visibility:auto;contain-intrinsic-size:auto 200px}
+.more{height:1px}

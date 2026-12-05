@@ -92,6 +92,7 @@ window.renderAdmin = function (root) {
         const r = await call("/api/login", { method: "POST" });
         try { sessionStorage.setItem(KEY, pw); } catch {}
         touch();
+        try { const fr = await fetch("/api/site?fresh=1", { cache: "no-store" }); if (fr.ok) window.setSite(await fr.json()); } catch {}
         data = JSON.parse(JSON.stringify(window.getSite()));
         if (!r.kv) alert("Heads up: the KV storage isn't connected yet, so you can look around but saving won't work. See the setup steps.");
         show();
@@ -621,6 +622,6 @@ window.renderAdmin = function (root) {
   addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
   if (pw) {
-    call("/api/login", { method: "POST" }).then(() => { data = JSON.parse(JSON.stringify(window.getSite())); show(); }).catch((e) => login(e.message === "Wrong password" ? "" : e.message));
+    call("/api/login", { method: "POST" }).then(async () => { try { const fr = await fetch("/api/site?fresh=1", { cache: "no-store" }); if (fr.ok) window.setSite(await fr.json()); } catch {} data = JSON.parse(JSON.stringify(window.getSite())); show(); }).catch((e) => login(e.message === "Wrong password" ? "" : e.message));
   } else login();
 };

@@ -267,6 +267,32 @@ window.renderAdmin = function (root) {
       targets.forEach((i) => { i.genres = []; });
       mark(); show();
     };
+    const removeItems = (targets, what) => {
+      const names = targets.slice(0, 8).map((i) => "• " + i.title).join("\n") + (targets.length > 8 ? "\n…and " + (targets.length - 8) + " more" : "");
+      if (!confirm("Remove " + targets.length + " " + what + "?\n\n" + names + "\n\nNothing is saved until you press Save, and Reload brings them back.")) return false;
+      const gone = new Set(targets);
+      data.items = data.items.filter((i) => !gone.has(i));
+      selected = new Set();
+      mark(); show();
+      return true;
+    };
+    const deleteSelected = () => {
+      const targets = list.filter((i) => selected.has(keyOf(i)));
+      if (!targets.length) { alert("Select some entries first (or check \"select all shown below\")."); return; }
+      removeItems(targets, "selected entr" + (targets.length === 1 ? "y" : "ies"));
+    };
+    const removeByNames = () => {
+      const box = root.querySelector(".ad textarea.rmnames");
+      const wanted = (box ? box.value : "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+      if (!wanted.length) { alert("Paste some names first, one per line."); return; }
+      const byName = new Map();
+      data.items.forEach((i) => { const k = normTitle(i.title); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(i); });
+      const found = [], missingNames = [];
+      wanted.forEach((w) => { const m = byName.get(normTitle(w)); if (m) m.forEach((i) => { if (!found.includes(i)) found.push(i); }); else missingNames.push(w); });
+      if (!found.length) { alert("None of those names matched an entry.\n\nNot found:\n" + missingNames.join("\n")); return; }
+      if (missingNames.length && !confirm("Couldn't find " + missingNames.length + " of the names:\n" + missingNames.slice(0, 10).join("\n") + (missingNames.length > 10 ? "\n…" : "") + "\n\nContinue with the " + found.length + " that matched?")) return;
+      if (removeItems(found, "entr" + (found.length === 1 ? "y" : "ies"))) { if (box) box.value = ""; }
+    };
     return [
       h("div", { class: "row" },
         showDupes ? null : h("select", { onchange: (e) => { typeFilter = e.target.value; selected = new Set(); show(); } }, Object.entries(window.SEC).map(([k, v]) => h("option", { value: k, ...(k === typeFilter ? { selected: "" } : {}) }, v[0] + " (" + data.items.filter((i) => i.type === k).length + ")"))),
@@ -281,6 +307,13 @@ window.renderAdmin = function (root) {
           h("option", { value: "proxied", ...(proxyFilter === "proxied" ? { selected: "" } : {}) }, "Proxied only"),
           h("option", { value: "notproxied", ...(proxyFilter === "notproxied" ? { selected: "" } : {}) }, "Not proxied only"))),
       showDupes ? h("p", { class: "hint" }, "Entries that share a normalized title or an identical link with at least one other entry, across every type (" + list.length + " flagged). Matched on title spelling and exact link, so close-but-different titles won't show up here.") : null,
+      showDupes ? null : h("div", { class: "row", style: "margin:8px 0" },
+        h("button", { class: "b r", onclick: deleteSelected }, "Delete selected" + (selCount ? " (" + selCount + ")" : "")),
+        h("details", { style: "flex:1 1 100%" },
+          h("summary", { style: "cursor:pointer" }, "Remove by name list"),
+          h("p", { class: "hint" }, "Paste game names, one per line. Names are matched ignoring capitals and punctuation, across every section. You'll see what matched before anything is removed."),
+          h("textarea", { class: "rmnames", rows: 6, placeholder: "Monkey Mart\nStickman Golf" }),
+          h("button", { class: "b r", style: "margin-top:6px", onclick: removeByNames }, "Find and remove"))),
       showDupes ? null : h("div", { class: "row", style: "margin:8px 0" },
         h("button", { class: "b g", onclick: () => setProxyForSelected(true) }, "Proxy ON for selected" + (selCount ? " (" + selCount + ")" : "")),
         h("button", { class: "b g", onclick: () => setProxyForSelected(false) }, "Proxy OFF for selected" + (selCount ? " (" + selCount + ")" : ""))),
